@@ -64,3 +64,7 @@ jobs:
             --entrypoint liquidsoap \
             azuracast-liquidsoap-test:${GITHUB_SHA} \
             --check /tests/gospelhits-schedule-smoke.liq
+
+      - name: Verify Gospel Hits schedule behavior contracts
+        run: |
+          python3 tests/liquidsoap/validate_gospelhits_schedule.py
