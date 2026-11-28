@@ -61,9 +61,13 @@ def uncommented(text: str) -> str:
 def definition(text: str, name: str) -> str:
     """Return a complete top-level assignment, balancing (), [] and {}."""
     clean = uncommented(text)
-    match = re.search(
-        rf"(?m)^{re.escape(name)}(?:\([^=\n]*\))?\s*=\s*", clean
-    )
+    function_match = re.search(rf"(?m)^def\s+{re.escape(name)}\s*\([^\n]*\)\s*=", clean)
+    if function_match:
+        end_match = re.search(r"(?m)^end\s*$", clean[function_match.end():])
+        if not end_match:
+            raise AssertionError(f"Unterminated function definition: {name}")
+        return clean[function_match.start():function_match.end() + end_match.end()]
+    match = re.search(rf"(?m)^{re.escape(name)}\s*=\s*", clean)
     if not match:
         raise AssertionError(f"Missing definition: {name}")
     opening = clean.find("(", match.end())
