@@ -450,10 +450,9 @@ final class ConfigWriter implements EventSubscriberInterface
             }
         }
 
-        // Custom configuration after native playlists are declared, but before
-        // AutoDJ and request queues are wrapped around the radio source.
-        // This is the safe insertion point for station schedules that must not
-        // take priority over requests or interrupting requests.
+        // Preserve the native custom-configuration insertion point.
+        // The Gospel Hits schedule is injected after AutoDJ below, while
+        // requests and interrupting requests remain higher priority.
         $this->writeCustomConfigurationSection($event, StationBackendConfiguration::CUSTOM_POST_PLAYLISTS);
 
 
@@ -473,6 +472,23 @@ final class ConfigWriter implements EventSubscriberInterface
                 radio = fallback(id="fallback_remote_url", track_sensitive = false, [remote_url, radio])
                 LIQ
             );
+        }
+
+        // Load the Gospel Hits weekly schedule only after AutoDJ (and any
+        // remote URL fallback) has been composed. This lets the schedule take
+        // priority over AutoDJ while keeping native request queues above it.
+        if ($station->short_name === 'gospelhits') {
+            $schedulePath = '/var/azuracast/liquidsoap/gospelhits_schedule.liq';
+            if (!is_file($schedulePath) || !is_readable($schedulePath)) {
+                throw new RuntimeException(
+                    'The versioned Gospel Hits Liquidsoap schedule is missing or unreadable: ' . $schedulePath
+                );
+            }
+
+            $event->appendLines([
+                '# Gospel Hits weekly schedule (versioned in Git; after AutoDJ)',
+                '%include "' . $schedulePath . '"',
+            ]);
         }
 
         $requestsQueueName = LiquidsoapQueues::Requests->value;
@@ -946,24 +962,13 @@ final class ConfigWriter implements EventSubscriberInterface
 
         $station = $event->getStation();
 
-        // Gospel Hits' weekly schedule is maintained in Git and shipped with
-        // the AzuraCast image. Load it after native playlists are declared,
-        // regardless of the user-custom-configuration setting.
+        // Gospel Hits uses a versioned schedule injected after AutoDJ is
+        // initialized in writePlaylistConfiguration(). Keep this custom hook
+        // reserved so the generic station configuration cannot inject it early.
         if (
             $sectionName === StationBackendConfiguration::CUSTOM_POST_PLAYLISTS
             && $station->short_name === 'gospelhits'
         ) {
-            $schedulePath = '/var/azuracast/liquidsoap/gospelhits_schedule.liq';
-            if (!is_file($schedulePath) || !is_readable($schedulePath)) {
-                throw new RuntimeException(
-                    'The versioned Gospel Hits Liquidsoap schedule is missing or unreadable: ' . $schedulePath
-                );
-            }
-
-            $event->appendLines([
-                '# Gospel Hits weekly schedule (versioned in Git)',
-                '%include "' . $schedulePath . '"',
-            ]);
             return;
         }
 
