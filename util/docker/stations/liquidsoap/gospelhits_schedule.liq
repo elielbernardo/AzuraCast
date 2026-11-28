@@ -19,9 +19,9 @@ def gh_source(s) =
   source({audio=gh_audio, metadata=gh_metadata, track_marks=gh_track_marks})
 end
 
-# Um bloco comercial completo. once() limita cada playlist a uma faixa
-# por passagem, permitindo a composicao sequencial sem repetir a playlist
-# de anuncios indefinidamente dentro do mesmo bloco.
+# Um bloco comercial completo. rotate.merge percorre as fontes na ordem
+# declarada, consumindo uma faixa de cada fonte por ciclo e mesclando-as
+# em uma unica faixa logica. As tres posicoes de anuncios sao intencionais.
 gh_bloco_comercial = rotate.merge(
   id="gh_bloco_comercial",
   [
@@ -35,9 +35,9 @@ gh_bloco_comercial = rotate.merge(
   ]
 )
 
-# A cada seis musicas, executa um bloco comercial.
-# Cada programa regular tem seu proprio contador; a Super Sequencia
-# e deliberadamente excluida desta rotacao.
+# A cada seis faixas musicais (cada uma agrupada com sua ponte), executa
+# um bloco comercial. Cada programa regular tem contador proprio; a Super
+# Sequencia e deliberadamente excluida desta rotacao.
 # Bloco comercial exclusivo deste programa: BREAK antes dos anuncios
 # e RETORNO depois da vinheta compartilhada de volta.
 gh_bloco_comercial_classic_hits = rotate.merge(
