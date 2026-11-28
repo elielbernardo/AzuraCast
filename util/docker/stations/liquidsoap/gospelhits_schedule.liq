@@ -15,8 +15,8 @@ time.zone.set("America/Sao_Paulo")
 # Isso preserva os metadados da musica e evita expor queue:[request]
 # dentro de operadores que combinam fontes heterogeneas.
 def gh_source(s) =
-  let {audio, metadata, track_marks} = source.tracks(s)
-  source({audio=audio, metadata=metadata, track_marks=track_marks})
+  let {audio=gh_audio, metadata=gh_metadata, track_marks=gh_track_marks} = source.tracks(s)
+  source({audio=gh_audio, metadata=gh_metadata, track_marks=gh_track_marks})
 end
 
 # Um bloco comercial completo. once() limita cada playlist a uma faixa
