@@ -124,14 +124,19 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn('gh_once_m3u(arquivo_retorno, "normal")', body)
         self.assertEqual(body.count('gh_once_m3u("playlist_compartilhado___comerciais___vhts_entre_comerciais.m3u", "normal")'), 4)
 
-    def test_sixth_music_gets_bridge_then_one_finite_commercial_sequence(self):
+    def test_sixth_music_goes_directly_to_commercial_without_bridge(self):
         body = function_block(self.schedule, "gh_append_callback")
         self.assertIn("contador := contador() + 1", body)
         self.assertIn("contador() >= 6", body)
         self.assertIn("contador := 0", body)
         self.assertIn('gh_once_m3u(arquivo_ponte, "random")', body)
         self.assertIn("gh_bloco_comercial_finito(arquivo_break, arquivo_retorno)", body)
-        self.assertLess(body.index("gh_once_m3u(arquivo_ponte"), body.index("gh_bloco_comercial_finito"))
+
+        sixth_branch = body.split("if contador() >= 6 then", 1)[1].split("else", 1)[0]
+        other_five_branch = body.split("else", 1)[1].rsplit("end", 1)[0]
+        self.assertIn("gh_bloco_comercial_finito(arquivo_break, arquivo_retorno)", sixth_branch)
+        self.assertNotIn("gh_once_m3u(arquivo_ponte", sixth_branch)
+        self.assertIn('gh_once_m3u(arquivo_ponte, "random")', other_five_branch)
 
     def test_append_counts_only_music_source_tracks(self):
         body = function_block(self.schedule, "gh_musica_com_ponte_e_comercial")
