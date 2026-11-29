@@ -103,7 +103,7 @@ final class SongHistoryRepository extends AbstractStationBasedRepository
 
         $media = [];
         foreach ($rows as $row) {
-            $record = $this->em->getReference(StationMedia::class, (int)$row['media_id']);
+            $record = $this->em->find(StationMedia::class, (int)$row['media_id']);
             if ($record instanceof StationMedia) {
                 $media[] = $record;
             }
