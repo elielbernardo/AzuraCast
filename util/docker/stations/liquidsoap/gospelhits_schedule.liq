@@ -463,7 +463,7 @@ gh_top_hits_musical = append(
       id="gh_top_hits_finite_playlist",
       mime_type="audio/x-mpegurl",
       mode="normal",
-      loop=true,
+      loop=false,
       reload_mode="watch",
       gh_playlist_dir ^ "playlist_top_hits.m3u"
     )
