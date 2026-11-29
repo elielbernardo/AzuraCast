@@ -82,6 +82,42 @@ jobs:
               liquidsoap --check /tests/gospelhits-schedule-smoke.liq
             '
 
+
+      - name: Runtime smoke test for buffered AutoDJ crossfade
+        run: |
+          python3 - <<'PY'
+          import math
+          import struct
+          import wave
+
+          path = "/tmp/gh-buffer-smoke.wav"
+          sample_rate = 44100
+          frames = int(sample_rate * 8)
+          with wave.open(path, "wb") as audio:
+              audio.setnchannels(2)
+              audio.setsampwidth(2)
+              audio.setframerate(sample_rate)
+              for i in range(frames):
+                  sample = int(5000 * math.sin(2 * math.pi * 440 * i / sample_rate))
+                  audio.writeframesraw(struct.pack("<hh", sample, sample))
+          PY
+
+          docker run --rm \
+            --volume "$GITHUB_WORKSPACE/tests/liquidsoap:/tests:ro" \
+            --volume "/tmp/gh-buffer-smoke.wav:/tmp/gh-buffer-smoke.wav:ro" \
+            --entrypoint sh \
+            azuracast-liquidsoap-test:${GITHUB_SHA} \
+            -ec '
+              set +e
+              timeout --signal=TERM --kill-after=3s 12s liquidsoap /tests/gospelhits-buffer-crossfade-smoke.liq > /tmp/gh-buffer-smoke.log 2>&1
+              result=$?
+              set -e
+              cat /tmp/gh-buffer-smoke.log
+              test "$result" -eq 124
+              grep -q "GOSPEL_HITS_BUFFER_CROSSFADE_SMOKE_STARTED" /tmp/gh-buffer-smoke.log
+              ! grep -qE "Invalid value|Error 7|self.?sync" /tmp/gh-buffer-smoke.log
+            '
+
       - name: Verify Gospel Hits schedule behavior contracts
         run: |
           python3 tests/liquidsoap/validate_gospelhits_schedule.py
