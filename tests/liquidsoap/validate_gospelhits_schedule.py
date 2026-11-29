@@ -237,6 +237,8 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn("avisos_top_hits", task)
         self.assertIn("break_top_hits", task)
         self.assertIn("retorno_top_hits", task)
+        self.assertIn("top_hits_encerramento", task)
+        self.assertIn("encerramento_top_hits", task)
         self.assertIn("getMostListenedMediaInPlaylist", task)
         self.assertIn("getMostPlayedMediaInPlaylist", task)
         self.assertIn("array_reverse($ranking)", task)
