@@ -242,9 +242,22 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
         ];
 
         $orderedMedia = [];
+        $omittedVhts = [];
         foreach ($orderedPairs as [$vhtName, $song]) {
-            $orderedMedia[] = $vhtTracks[$vhtName];
+            if (isset($vhtTracks[$vhtName])) {
+                $orderedMedia[] = $vhtTracks[$vhtName];
+            } else {
+                $omittedVhts[] = $vhtName;
+            }
+
             $orderedMedia[] = $song;
+        }
+
+        if ($orderedMedia === []) {
+            $this->logger->warning('Top Hits was not activated: no valid ranking entries were generated.', [
+                'station' => $station->short_name,
+            ]);
+            return;
         }
 
         $this->em->wrapInTransaction(function () use ($topHits, $orderedMedia): void {
@@ -274,6 +287,7 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
                 'chart_songs' => count($ranking),
                 'highlight_songs' => count($highlights),
                 'playlist_entries' => count($orderedMedia),
+                'omitted_vhts' => $omittedVhts,
                 'highlight_selection' => [
                     'classic_hits' => [
                         'media_id' => $highlights['classic_hits']['media']->id,
