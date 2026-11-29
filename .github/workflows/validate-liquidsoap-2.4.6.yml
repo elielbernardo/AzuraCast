@@ -7,6 +7,7 @@ on:
       - feature/gospelhits-liquidsoap-integration
       - fix/gospelhits-playlist-source-types
       - fix/gospelhits-commercial-rotation-20261128
+      - fix/gospelhits-finite-commercial-block-20261129
   workflow_dispatch:
 
 permissions:
@@ -62,9 +63,16 @@ jobs:
           docker run --rm \
             --volume "$GITHUB_WORKSPACE/tests/liquidsoap:/tests:ro" \
             --volume "$GITHUB_WORKSPACE/util/docker/stations/liquidsoap:/var/azuracast/liquidsoap:ro" \
-            --entrypoint liquidsoap \
+            --entrypoint sh \
             azuracast-liquidsoap-test:${GITHUB_SHA} \
-            --check /tests/gospelhits-schedule-smoke.liq
+            -ec '
+              mkdir -p /var/azuracast/stations/gospelhits/playlists
+              grep -oE "playlist_[[:alnum:]_]+\\.m3u" /var/azuracast/liquidsoap/gospelhits_schedule.liq | sort -u | while IFS= read -r name; do
+                : > "/var/azuracast/stations/gospelhits/playlists/$name"
+              done
+              : > /tmp/gh-smoke-empty.m3u
+              liquidsoap --check /tests/gospelhits-schedule-smoke.liq
+            '
 
       - name: Verify Gospel Hits schedule behavior contracts
         run: |
