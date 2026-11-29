@@ -187,7 +187,7 @@ class GospelHitsScheduleContract(unittest.TestCase):
                 self.assertIn(announcement, items)
                 self.assertEqual(items.index(announcement), items.index(ad) + 1)
 
-    def test_top_hits_uses_finite_26_track_sequence_and_break_after_six_chart_songs(self):
+    def test_top_hits_replays_one_26_track_cycle_and_breaks_after_six_chart_songs(self):
         callback = function_block(self.schedule, "gh_top_hits_after_track")
         self.assertIn("gh_top_hits_counter() == 16", callback)
         self.assertIn("gh_top_hits_counter() >= 26", callback)
@@ -195,12 +195,13 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn('playlist_vinhetas___top_hits___03___break.m3u', callback)
         self.assertIn('playlist_vinhetas___top_hits___04___retorno.m3u', callback)
         self.assertIn('gh_top_hits_closing', callback)
-        self.assertIn('gh_top_hits_closing.on_track', self.schedule)
+        self.assertIn('closing.on_track', self.schedule)
         self.assertIn('gh_top_hits_completed := true', self.schedule)
         self.assertIn('playlist_vinhetas___top_hits___05___encerramento.m3u', self.schedule)
 
         musical = assignment_block(self.schedule, "gh_top_hits_musical")
-        self.assertIn("loop=false", musical)
+        self.assertIn("loop=true", musical)
+        self.assertIn('reload_mode="watch"', musical)
         self.assertIn('gh_playlist_dir ^ "playlist_top_hits.m3u"', musical)
         self.assertIn("gh_top_hits_after_track", musical)
         self.assertNotIn('gh_once_m3u("playlist_top_hits.m3u"', musical)
