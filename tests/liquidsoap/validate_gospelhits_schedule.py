@@ -139,6 +139,7 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn("merge=false", body)
         self.assertIn("gh_source(musica)", body)
         self.assertIn("gh_append_callback(", body)
+        self.assertIn('id="gh_comercial_finito_" ^ arquivo_break', function_block(self.schedule, "gh_bloco_comercial_finito"))
 
     def test_every_regular_program_uses_its_own_music_and_bridge_playlist(self):
         for name, (music, bridge) in PROGRAMS.items():
