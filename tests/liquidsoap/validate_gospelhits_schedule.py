@@ -164,11 +164,21 @@ class GospelHitsScheduleContract(unittest.TestCase):
         program = assignment_block(self.schedule, "gh_programa_super_sequencia")
         self.assertIn("gh_super_sequencia_musical", program)
 
-    def test_general_rotation_uses_shared_finite_commercial_block(self):
+    def test_general_rotation_uses_buffered_autodj_and_shared_finite_commercial_block(self):
         body = assignment_block(self.schedule, "gh_rotacao_geral")
-        self.assertIn("gh_musica_com_ponte_e_comercial(", body)
+        self.assertIn("gh_musica_com_ponte_e_comercial_bufferizada(", body)
         self.assertIn("radio", body)
         self.assertIn('""', body)
+
+        buffered = function_block(self.schedule, "gh_musica_com_ponte_e_comercial_bufferizada")
+        self.assertIn("buffer(", buffered)
+        self.assertIn('id="gh_rotacao_geral_autodj_buffer"', buffered)
+        self.assertIn("buffer=2.0", buffered)
+        self.assertIn("max=10.0", buffered)
+        self.assertIn("replay_metadata=true", buffered)
+        self.assertIn("gh_source(musica)", buffered)
+        self.assertIn("append(", buffered)
+        self.assertIn("gh_append_callback(", buffered)
 
     def test_program_announcements_follow_the_first_commercial_spot(self):
         entries = [
