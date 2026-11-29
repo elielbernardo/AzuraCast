@@ -403,6 +403,10 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
 
     private function normalizeMediaName(string $name): string
     {
-        return preg_replace('/[^a-z0-9]/', '', mb_strtolower($name)) ?? '';
+        $name = preg_replace('/\\.[a-z0-9]+$/i', '', $name) ?? $name;
+        $name = str_replace(['_', '-'], ' ', $name);
+        $name = preg_replace('/\\s+/', ' ', $name) ?? $name;
+
+        return trim(mb_strtolower($name));
     }
 }
