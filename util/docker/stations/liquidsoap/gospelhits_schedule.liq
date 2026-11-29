@@ -385,48 +385,89 @@ gh_programa_gospel_club = sequence([gh_entrada_gospel_club, gh_gospel_club])
 gh_programa_gospel_club_sabado = sequence([gh_entrada_gospel_club_sabado, gh_gospel_club])
 
 
-# Top Hits: a playlist gerada intercala 10 musicas e 9 chamadas de posicao.
-# A abertura anuncia a #10; as chamadas #9 a #1 ficam entre as musicas.
-# A #1 e a ultima faixa. Nao ha vinheta depois dela.
+# Top Hits: 13 pares de vinheta + musica (10 posicoes e 3 destaques).
+# A pausa comercial entra depois das seis musicas do ranking (#10 a #5).
+# A playlist gerada e finita: nao pode usar gh_once_m3u, que toca apenas uma faixa.
 gh_top_hits_counter = ref(0)
-gh_top_hits_time = time.predicate("6w and 10h")
+gh_top_hits_time = time.predicate("6w and 10h-11h")
 gh_top_hits_started = ref(false)
 gh_top_hits_completed = ref(false)
 
 def gh_top_hits_ready() =
-  if gh_top_hits_started() then
-    not gh_top_hits_completed()
+  if not gh_top_hits_time() then
+    gh_top_hits_counter := 0
+    gh_top_hits_started := false
+    gh_top_hits_completed := false
+    false
   else
-    if gh_top_hits_time() and file.exists("/var/azuracast/stations/gospelhits/temp/top_hits_ready") then
-      gh_top_hits_started := true
-      true
+    if gh_top_hits_started() then
+      not gh_top_hits_completed()
     else
-      false
+      if file.exists("/var/azuracast/stations/gospelhits/temp/top_hits_ready") then
+        gh_top_hits_started := true
+        true
+      else
+        false
+      end
     end
   end
 end
 
 def gh_top_hits_after_track(metadata) =
   gh_top_hits_counter := gh_top_hits_counter() + 1
-  if gh_top_hits_counter() >= 19 then
-    gh_top_hits_completed := true
-    log("GOSPEL HITS: Top Hits terminou apos a primeira colocada; retornando a rotacao geral")
+  if gh_top_hits_counter() == 16 then
+    log("GOSPEL HITS: Top Hits chegou a seis musicas do ranking; iniciando intervalo comercial")
+    gh_bloco_comercial_finito(
+      "playlist_vinhetas___top_hits___03___break.m3u",
+      "playlist_vinhetas___top_hits___04___retorno.m3u"
+    )
+  else
+    if gh_top_hits_counter() >= 26 then
+      gh_top_hits_completed := true
+      log("GOSPEL HITS: Top Hits terminou apos a primeira colocada")
+      gh_once_m3u("playlist_vinhetas___top_hits___05___encerramento.m3u", "normal")
+    else
+      null
+    end
   end
-  null
 end
+
+gh_entrada_top_hits = sequence(
+  id="gh_entrada_top_hits",
+  merge=true,
+  [
+    gh_once_m3u("playlist_compartilhado___comerciais___saida_de_bloco.m3u", "normal"),
+    gh_once_m3u("playlist_compartilhado___comerciais___anuncios.m3u", "random"),
+    gh_once_m3u("playlist_vinhetas___top_hits___02___avisos.m3u", "normal"),
+    gh_once_m3u("playlist_compartilhado___comerciais___vhts_entre_comerciais.m3u", "normal"),
+    gh_once_m3u("playlist_compartilhado___comerciais___anuncios.m3u", "random"),
+    gh_once_m3u("playlist_compartilhado___comerciais___vhts_entre_comerciais.m3u", "normal"),
+    gh_once_m3u("playlist_compartilhado___comerciais___anuncios.m3u", "random"),
+    gh_once_m3u("playlist_compartilhado___comerciais___volta_de_bloco.m3u", "normal"),
+    gh_once_m3u("playlist_abertura_top_hits.m3u", "normal")
+  ]
+)
 
 gh_top_hits_musical = append(
   id="gh_top_hits_musical",
   merge=false,
-  gh_once_m3u("playlist_top_hits.m3u", "normal"),
+  gh_source(
+    playlist(
+      id="gh_top_hits_finite_playlist",
+      mime_type="audio/x-mpegurl",
+      mode="normal",
+      loop=false,
+      reload_mode="never",
+      gh_playlist_dir ^ "playlist_top_hits.m3u"
+    )
+  ),
   fun (metadata) -> gh_top_hits_after_track(metadata)
 )
 
 gh_programa_top_hits = sequence(
   id="gh_programa_top_hits",
   [
-    # Esta abertura deve anunciar a 10a colocada.
-    gh_once_m3u("playlist_abertura_top_hits.m3u", "normal"),
+    gh_entrada_top_hits,
     gh_top_hits_musical
   ]
 )
