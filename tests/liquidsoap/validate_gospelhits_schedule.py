@@ -231,6 +231,7 @@ class GospelHitsScheduleContract(unittest.TestCase):
         task = (ROOT / "backend/src/Sync/Task/UpdateTopHitsPlaylistTask.php").read_text(encoding="utf-8")
         self.assertIn("REQUIRED_SONGS = 10", task)
         self.assertIn("REQUIRED_VHTS = 13", task)
+        self.assertIn("HIGHLIGHT_WINDOW_DAYS = 30", task)
         self.assertIn("REQUIRED_VHTS = 13", task)
         self.assertIn("MIN_AUDIENCE_PLAYS = 3", task)
         self.assertIn("getMostListenedMediaInPlaylist", task)
