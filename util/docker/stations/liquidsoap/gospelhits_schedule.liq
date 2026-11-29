@@ -401,12 +401,16 @@ gh_top_hits_calls = gh_source(
 )
 
 gh_top_hits_counter = ref(0)
+gh_top_hits_time = time.predicate("6w and 10h")
+gh_top_hits_activation = predicate.activates(
+  fun () -> gh_top_hits_time() and file.exists("/var/azuracast/stations/gospelhits/temp/top_hits_ready")
+)
 
 def gh_top_hits_callback(contador, metadata) =
   contador := contador() + 1
   if contador() >= 10 then
     log("GOSPEL HITS: Top Hits terminou apos a primeira colocada; retornando a rotacao geral")
-    blank()
+    blank(duration=0.)
   else
     gh_top_hits_calls
   end
@@ -434,7 +438,7 @@ gh_grade_semanal = switch(
   id="gh_grade_semanal",
   track_sensitive=true,
   [
-    ({6w and 10h and file.exists("/var/azuracast/stations/gospelhits/temp/top_hits_ready")}, gh_programa_top_hits),
+    (gh_top_hits_activation, gh_programa_top_hits),
     ({12h-13h}, gh_programa_super_sequencia),
 
     ({(1w or 2w or 3w or 4w or 5w or 6w) and 13h-14h}, gh_programa_classic_hits),
