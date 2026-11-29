@@ -104,7 +104,6 @@ def gh_musica_com_ponte_e_comercial(id_fluxo, musica, arquivo_ponte, arquivo_bre
     gh_source(musica),
     fun (metadata) ->
       gh_append_callback(contador, id_fluxo, arquivo_ponte, arquivo_break, arquivo_retorno, metadata)
-    end
   )
 end
 
@@ -114,7 +113,7 @@ def gh_musica_com_ponte_sem_comercial(id_fluxo, musica, arquivo_ponte) =
     id=id_fluxo,
     merge=false,
     gh_source(musica),
-    fun (metadata) -> gh_once_m3u(arquivo_ponte, "random") end
+    fun (metadata) -> gh_once_m3u(arquivo_ponte, "random")
   )
 end
 
