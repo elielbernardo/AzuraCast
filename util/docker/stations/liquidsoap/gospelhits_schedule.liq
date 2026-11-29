@@ -392,13 +392,17 @@ gh_top_hits_counter = ref(0)
 gh_top_hits_time = time.predicate("6w and 10h-12h")
 gh_top_hits_started = ref(false)
 gh_top_hits_completed = ref(false)
-gh_top_hits_closing = gh_once_m3u("playlist_vinhetas___top_hits___05___encerramento.m3u", "normal")
-gh_top_hits_closing.on_track(
-  synchronous=true,
-  fun (metadata) ->
-    gh_top_hits_completed := true
-    log("GOSPEL HITS: encerramento do Top Hits executado")
-)
+
+def gh_top_hits_closing() =
+  closing = gh_once_m3u("playlist_vinhetas___top_hits___05___encerramento.m3u", "normal")
+  closing.on_track(
+    synchronous=true,
+    fun (metadata) ->
+      gh_top_hits_completed := true
+      log("GOSPEL HITS: encerramento do Top Hits executado")
+  )
+  closing
+end
 
 def gh_top_hits_ready() =
   if not gh_top_hits_time() then
@@ -431,7 +435,7 @@ def gh_top_hits_after_track(metadata) =
   else
     if gh_top_hits_counter() >= 26 then
       log("GOSPEL HITS: ranking concluido; executando encerramento do Top Hits")
-      gh_top_hits_closing
+      gh_top_hits_closing()
     else
       null
     end
@@ -462,8 +466,8 @@ gh_top_hits_musical = append(
       id="gh_top_hits_finite_playlist",
       mime_type="audio/x-mpegurl",
       mode="normal",
-      loop=false,
-      reload_mode="never",
+      loop=true,
+      reload_mode="watch",
       gh_playlist_dir ^ "playlist_top_hits.m3u"
     )
   ),
