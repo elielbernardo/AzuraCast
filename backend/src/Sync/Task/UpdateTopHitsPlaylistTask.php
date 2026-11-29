@@ -2,36 +2,68 @@
 
 declare(strict_types=1);
 
-namespace App\Sync\Task;
+namespace App\\Sync\\Task;
 
-use App\Entity\Enums\PlaylistOrders;
-use App\Entity\Enums\PlaylistSources;
-use App\Entity\Repository\SongHistoryRepository;
-use App\Entity\Repository\StationPlaylistMediaRepository;
-use App\Entity\Station;
-use App\Entity\StationPlaylist;
-use App\Entity\StationPlaylistMedia;
-use App\Message\WritePlaylistFileMessage;
-use App\Utilities\Time;
+use App\\Entity\\Enums\\PlaylistSources;
+use App\\Entity\\Repository\\SongHistoryRepository;
+use App\\Entity\\Repository\\StationPlaylistMediaRepository;
+use App\\Entity\\Station;
+use App\\Entity\\StationMedia;
+use App\\Entity\\StationPlaylist;
+use App\\Entity\\StationPlaylistMedia;
+use App\\Message\\WritePlaylistFileMessage;
+use App\\Utilities\\Time;
 use DateTimeImmutable;
-use Symfony\Component\Filesystem\Filesystem;
-use Symfony\Component\Messenger\MessageBus;
+use Symfony\\Component\\Filesystem\\Filesystem;
+use Symfony\\Component\\Messenger\\MessageBus;
 
 /**
- * Refreshes the Gospel Hits Top Hits chart every Saturday at 09:00 station time.
+ * Refreshes the Gospel Hits Top Hits show every Saturday at 09:00 station time.
  *
- * The chart playlist is written in countdown order (10th through 1st).
- * The opening playlist announces #10; the bridge playlist must contain at
- * least nine sequential position announcements (#9 through #1).
+ * The generated playlist contains 10 chart songs and 3 program highlights.
+ * Each of the 13 audio IDs is immediately followed by its selected song.
+ * The first six chart positions are completed before the commercial break.
  */
 final class UpdateTopHitsPlaylistTask extends AbstractTask
 {
     private const string STATION_SHORT_NAME = 'gospelhits';
     private const string TOP_HITS_SHORT_NAME = 'top_hits';
     private const string OPENING_SHORT_NAME = 'abertura_top_hits';
-    private const string RANK_CALLS_SHORT_NAME = 'vhts__top_hits';
+    private const string VHTS_SHORT_NAME = 'vhts__top_hits';
+
     private const int REQUIRED_SONGS = 10;
-    private const int REQUIRED_RANK_CALLS = 9;
+    private const int REQUIRED_VHTS = 13;
+    private const int CHART_WINDOW_DAYS = 7;
+    private const int HIGHLIGHT_WINDOW_DAYS = 30;
+    private const int MIN_AUDIENCE_PLAYS = 3;
+
+    /** @var array<string, string> */
+    private const RANK_VHTS = [
+        'vht1' => 'radio gospel hits - vht1',
+        'vht2' => 'radio gospel hits - vht2',
+        'vht3' => 'radio gospel hits - vht3',
+        'vht4' => 'radio gospel hits - vht4',
+        'vht5' => 'radio gospel hits - vht5',
+        'vht6' => 'radio gospel hits - vht6',
+        'vht7' => 'radio gospel hits - vht7',
+        'vht8' => 'radio gospel hits - vht8',
+        'vht9' => 'radio gospel hits - vht9',
+        'vht10' => 'radio gospel hits - vht10',
+    ];
+
+    /** @var array<string, string> */
+    private const HIGHLIGHT_VHTS = [
+        'classic_hits' => 'radio gospel hits - destaque classic hits',
+        'gospel_beats' => 'radio gospel hits - destaque gospel beats',
+        'gospel_club' => 'radio gospel hits - destaque gospel club',
+    ];
+
+    /** @var array<string, string> */
+    private const HIGHLIGHT_PLAYLISTS = [
+        'classic_hits' => 'classic_hits',
+        'gospel_beats' => 'gospel_beats',
+        'gospel_club' => 'gospel_club',
+    ];
 
     public function __construct(
         private readonly SongHistoryRepository $historyRepo,
@@ -72,29 +104,52 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
 
         $topHits = $this->findPlaylist($station, self::TOP_HITS_SHORT_NAME);
         $opening = $this->findPlaylist($station, self::OPENING_SHORT_NAME);
-        $rankCalls = $this->findPlaylist($station, self::RANK_CALLS_SHORT_NAME);
+        $vhtsPlaylist = $this->findPlaylist($station, self::VHTS_SHORT_NAME);
 
         if (
-            !($topHits instanceof StationPlaylist)
-            || !($opening instanceof StationPlaylist)
-            || !($rankCalls instanceof StationPlaylist)
-            || !$this->isSongsPlaylist($topHits)
+            !$this->isSongsPlaylist($topHits)
             || !$this->isSongsPlaylist($opening)
-            || !$this->isSongsPlaylist($rankCalls)
+            || !$this->isSongsPlaylist($vhtsPlaylist)
             || $opening->media_items->count() < 1
-            || $rankCalls->order !== PlaylistOrders::Sequential
-            || $rankCalls->media_items->count() < self::REQUIRED_RANK_CALLS
+            || $vhtsPlaylist->media_items->count() < self::REQUIRED_VHTS
         ) {
             $this->logger->warning(
-                'Top Hits was not activated: the music, opening, or nine sequential rank-call tracks are not ready.',
+                'Top Hits was not activated: the chart, opening, or 13-track VHTs playlist is not ready.',
                 ['station' => $station->short_name]
             );
             return;
         }
 
+        $vhtTracks = [];
+        foreach (self::RANK_VHTS as $key => $expectedName) {
+            $media = $this->findMediaByName($vhtsPlaylist, $expectedName);
+            if (!$media instanceof StationMedia) {
+                $this->logger->warning(
+                    'Top Hits was not activated: a ranking VHT is missing from the VHTs – Top Hits playlist.',
+                    ['station' => $station->short_name, 'missing_vht' => $expectedName]
+                );
+                return;
+            }
+
+            $vhtTracks[$key] = $media;
+        }
+
+        foreach (self::HIGHLIGHT_VHTS as $key => $expectedName) {
+            $media = $this->findMediaByName($vhtsPlaylist, $expectedName);
+            if (!$media instanceof StationMedia) {
+                $this->logger->warning(
+                    'Top Hits was not activated: a program-highlight VHT is missing from the VHTs – Top Hits playlist.',
+                    ['station' => $station->short_name, 'missing_vht' => $expectedName]
+                );
+                return;
+            }
+
+            $vhtTracks['destaque_' . $key] = $media;
+        }
+
         $ranking = $this->historyRepo->getMostPlayedMedia(
             $station,
-            $nowUtc->subDays(7),
+            $nowUtc->subDays(self::CHART_WINDOW_DAYS),
             self::REQUIRED_SONGS
         );
 
@@ -109,19 +164,67 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
             return;
         }
 
-        // The query returns #1 first; store #10 first so the show counts down.
-        $countdown = array_reverse($ranking);
-        $rankCallTracks = $rankCalls->media_items->toArray();
+        $usedMediaIds = [];
+        foreach ($ranking as $media) {
+            $usedMediaIds[$media->id] = true;
+        }
 
-        // Interleave the nine recorded calls (#9 through #1) between the ten songs.
-        // The opening playlist announces #10 before this ordered playlist begins.
-        $orderedMedia = [];
-        foreach ($countdown as $index => $media) {
-            $orderedMedia[] = $media;
-
-            if ($index < self::REQUIRED_RANK_CALLS) {
-                $orderedMedia[] = $rankCallTracks[$index]->media;
+        $highlightStart = $nowUtc->subDays(self::HIGHLIGHT_WINDOW_DAYS);
+        $highlights = [];
+        foreach (self::HIGHLIGHT_PLAYLISTS as $program => $playlistShortName) {
+            $programPlaylist = $this->findPlaylist($station, $playlistShortName);
+            if (!$this->isSongsPlaylist($programPlaylist) || $programPlaylist->media_items->count() < 1) {
+                $this->logger->warning(
+                    'Top Hits was not activated: a program music playlist for highlights is not ready.',
+                    ['station' => $station->short_name, 'program' => $program]
+                );
+                return;
             }
+
+            $selection = $this->selectHighlight(
+                $station,
+                $programPlaylist,
+                $highlightStart,
+                array_map('intval', array_keys($usedMediaIds))
+            );
+
+            if (null === $selection) {
+                $this->logger->warning(
+                    'Top Hits was not activated: no eligible highlight song was found for a program.',
+                    ['station' => $station->short_name, 'program' => $program]
+                );
+                return;
+            }
+
+            $highlights[$program] = $selection;
+            $usedMediaIds[$selection['media']->id] = true;
+        }
+
+        // The global ranking is returned #1 first; store it as a countdown (#10 to #1).
+        $countdown = array_reverse($ranking);
+
+        // The first eight pairs contain six chart songs and two highlights.
+        // Therefore the Liquidsoap callback inserts the commercial break after pair eight.
+        $orderedPairs = [
+            ['vht10', $countdown[0]],
+            ['vht9', $countdown[1]],
+            ['destaque_classic_hits', $highlights['classic_hits']['media']],
+            ['vht8', $countdown[2]],
+            ['vht7', $countdown[3]],
+            ['destaque_gospel_beats', $highlights['gospel_beats']['media']],
+            ['vht6', $countdown[4]],
+            ['vht5', $countdown[5]],
+            ['destaque_gospel_club', $highlights['gospel_club']['media']],
+            ['vht4', $countdown[6]],
+            ['vht3', $countdown[7]],
+            ['vht2', $countdown[8]],
+            ['vht1', $countdown[9]],
+        ];
+
+        $orderedMedia = [];
+        foreach ($orderedPairs as [$vhtName, $song]) {
+            $orderedMedia[] = $vhtTracks[$vhtName];
+            $orderedMedia[] = $song;
         }
 
         $this->em->wrapInTransaction(function () use ($topHits, $orderedMedia): void {
@@ -145,15 +248,97 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
         $this->filesystem->dumpFile($readyFile, $runAt . PHP_EOL);
 
         $this->logger->info(
-            'Top Hits weekly chart refreshed in countdown order (10 to 1).',
+            'Top Hits weekly chart and three program highlights refreshed.',
             [
                 'station' => $station->short_name,
-                'songs' => count($countdown),
-                'rank_calls' => self::REQUIRED_RANK_CALLS,
+                'chart_songs' => count($ranking),
+                'highlight_songs' => count($highlights),
                 'playlist_entries' => count($orderedMedia),
+                'highlight_selection' => [
+                    'classic_hits' => [
+                        'media_id' => $highlights['classic_hits']['media']->id,
+                        'criterion' => $highlights['classic_hits']['criterion'],
+                    ],
+                    'gospel_beats' => [
+                        'media_id' => $highlights['gospel_beats']['media']->id,
+                        'criterion' => $highlights['gospel_beats']['criterion'],
+                    ],
+                    'gospel_club' => [
+                        'media_id' => $highlights['gospel_club']['media']->id,
+                        'criterion' => $highlights['gospel_club']['criterion'],
+                    ],
+                ],
                 'ready_file' => $readyFile,
             ]
         );
+    }
+
+    /**
+     * Select by average audience when at least three sampled plays exist.
+     * Fall back to play count, always avoiding chart/highlight duplicates when possible.
+     *
+     * @param int[] $excludeMediaIds
+     * @return array{media: StationMedia, criterion: string}|null
+     */
+    private function selectHighlight(
+        Station $station,
+        StationPlaylist $playlist,
+        DateTimeImmutable $start,
+        array $excludeMediaIds
+    ): ?array {
+        $audienceRanked = $this->historyRepo->getMostListenedMediaInPlaylist(
+            $station,
+            $playlist,
+            $start,
+            $excludeMediaIds,
+            self::MIN_AUDIENCE_PLAYS,
+            10
+        );
+
+        if ($audienceRanked !== []) {
+            return ['media' => $audienceRanked[0], 'criterion' => 'average_audience'];
+        }
+
+        $playRanked = $this->historyRepo->getMostPlayedMediaInPlaylist(
+            $station,
+            $playlist,
+            $start,
+            $excludeMediaIds,
+            10
+        );
+
+        if ($playRanked !== []) {
+            return ['media' => $playRanked[0], 'criterion' => 'play_count_fallback'];
+        }
+
+        // If every eligible song is already in the chart or another highlight,
+        // allow a repeat rather than dropping the program highlight altogether.
+        $audienceRanked = $this->historyRepo->getMostListenedMediaInPlaylist(
+            $station,
+            $playlist,
+            $start,
+            [],
+            self::MIN_AUDIENCE_PLAYS,
+            10
+        );
+
+        if ($audienceRanked !== []) {
+            return ['media' => $audienceRanked[0], 'criterion' => 'average_audience_repeat'];
+        }
+
+        $playRanked = $this->historyRepo->getMostPlayedMediaInPlaylist(
+            $station,
+            $playlist,
+            $start,
+            [],
+            10
+        );
+
+        if ($playRanked !== []) {
+            return ['media' => $playRanked[0], 'criterion' => 'play_count_repeat'];
+        }
+
+        return null;
     }
 
     private function findPlaylist(Station $station, string $shortName): ?StationPlaylist
@@ -172,5 +357,30 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
         return $playlist instanceof StationPlaylist
             && $playlist->is_enabled
             && PlaylistSources::Songs === $playlist->source;
+    }
+
+    private function findMediaByName(StationPlaylist $playlist, string $expectedName): ?StationMedia
+    {
+        $expected = $this->normalizeMediaName($expectedName);
+
+        foreach ($playlist->media_items as $playlistMedia) {
+            $media = $playlistMedia->media;
+            $pathName = pathinfo(basename($media->path), PATHINFO_FILENAME);
+            $titleName = (string)$media->title;
+
+            if (
+                $expected === $this->normalizeMediaName($pathName)
+                || $expected === $this->normalizeMediaName($titleName)
+            ) {
+                return $media;
+            }
+        }
+
+        return null;
+    }
+
+    private function normalizeMediaName(string $name): string
+    {
+        return preg_replace('/[^a-z0-9]/', '', mb_strtolower($name)) ?? '';
     }
 }
