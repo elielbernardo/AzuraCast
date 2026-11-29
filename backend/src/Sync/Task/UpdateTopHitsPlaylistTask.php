@@ -107,7 +107,10 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
         $vhtsPlaylist = $this->findPlaylist($station, self::VHTS_SHORT_NAME);
 
         if (
-            !$this->isSongsPlaylist($topHits)
+            !($topHits instanceof StationPlaylist)
+            || !($opening instanceof StationPlaylist)
+            || !($vhtsPlaylist instanceof StationPlaylist)
+            || !$this->isSongsPlaylist($topHits)
             || !$this->isSongsPlaylist($opening)
             || !$this->isSongsPlaylist($vhtsPlaylist)
             || $opening->media_items->count() < 1
@@ -173,7 +176,11 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
         $highlights = [];
         foreach (self::HIGHLIGHT_PLAYLISTS as $program => $playlistShortName) {
             $programPlaylist = $this->findPlaylist($station, $playlistShortName);
-            if (!$this->isSongsPlaylist($programPlaylist) || $programPlaylist->media_items->count() < 1) {
+            if (
+                !($programPlaylist instanceof StationPlaylist)
+                || !$this->isSongsPlaylist($programPlaylist)
+                || $programPlaylist->media_items->count() < 1
+            ) {
                 $this->logger->warning(
                     'Top Hits was not activated: a program music playlist for highlights is not ready.',
                     ['station' => $station->short_name, 'program' => $program]
