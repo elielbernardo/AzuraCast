@@ -187,6 +187,35 @@ class GospelHitsScheduleContract(unittest.TestCase):
                 self.assertIn(announcement, items)
                 self.assertEqual(items.index(announcement), items.index(ad) + 1)
 
+    def test_top_hits_counts_down_and_returns_to_rotation_after_first_place(self):
+        callback = function_block(self.schedule, "gh_top_hits_callback")
+        self.assertIn("contador() >= 10", callback)
+        self.assertIn("blank()", callback)
+        self.assertIn("gh_top_hits_calls", callback)
+        calls = assignment_block(self.schedule, "gh_top_hits_calls")
+        self.assertIn('mode="normal"', calls)
+        program = assignment_block(self.schedule, "gh_programa_top_hits")
+        self.assertIn('playlist_abertura_top_hits.m3u', program)
+        self.assertIn('playlist_top_hits.m3u', assignment_block(self.schedule, "gh_top_hits_musical"))
+        self.assertIn('playlist_vhts__top_hits.m3u', self.schedule)
+
+    def test_top_hits_only_activates_saturday_at_ten_when_ready(self):
+        body = assignment_block(self.schedule, "gh_grade_semanal")
+        self.assertIn('6w and 10h and file.exists("/var/azuracast/stations/gospelhits/temp/top_hits_ready")', body)
+        self.assertIn("gh_programa_top_hits", body)
+
+    def test_top_hits_updater_requires_ten_songs_and_nine_sequential_rank_calls(self):
+        task = (ROOT / "backend/src/Sync/Task/UpdateTopHitsPlaylistTask.php").read_text(encoding="utf-8")
+        self.assertIn("REQUIRED_SONGS = 10", task)
+        self.assertIn("REQUIRED_RANK_CALLS = 9", task)
+        self.assertIn("PlaylistOrders::Sequential", task)
+        self.assertIn("array_reverse($ranking)", task)
+        self.assertIn("top_hits_ready", task)
+        history = (ROOT / "backend/src/Entity/Repository/SongHistoryRepository.php").read_text(encoding="utf-8")
+        self.assertIn("getMostPlayedMedia", history)
+        self.assertIn("sh.timestamp_end >= :start", history)
+        self.assertIn("p.is_jingle = 0", history)
+
     def test_weekly_schedule_keeps_daily_super_sequencia(self):
         body = assignment_block(self.schedule, "gh_grade_semanal")
         self.assertIn("({12h-13h}, gh_programa_super_sequencia)", body)
