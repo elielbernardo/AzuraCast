@@ -28,12 +28,14 @@ def gh_once_m3u(nome, ~modo="random") =
   gh_once_counter := gh_once_counter() + 1
   gh_source(
     once(
-      playlist(
-        id="gh_once_" ^ string(gh_once_counter()),
-        mime_type="audio/x-mpegurl",
-        mode=modo,
-        reload_mode="watch",
-        gh_playlist_dir ^ nome
+      azuracast.utilities.drop_metadata(
+        playlist(
+          id="gh_once_" ^ string(gh_once_counter()),
+          mime_type="audio/x-mpegurl",
+          mode=modo,
+          reload_mode="watch",
+          gh_playlist_dir ^ nome
+        )
       )
     )
   )
@@ -48,24 +50,24 @@ def gh_bloco_comercial_finito(arquivo_break, arquivo_retorno) =
       [
         gh_once_m3u("playlist_compartilhado___comerciais___saida_de_bloco.m3u", "normal"),
         gh_once_m3u("playlist_compartilhado___comerciais___anuncios.m3u", "random"),
-        gh_once_m3u("playlist_compartilhado___comerciais___vhts_entre_comerciais.m3u", "random"),
+        gh_once_m3u("playlist_compartilhado___comerciais___vhts_entre_comerciais.m3u", "normal"),
         gh_once_m3u("playlist_compartilhado___comerciais___anuncios.m3u", "random"),
-        gh_once_m3u("playlist_compartilhado___comerciais___vhts_entre_comerciais.m3u", "random"),
+        gh_once_m3u("playlist_compartilhado___comerciais___vhts_entre_comerciais.m3u", "normal"),
         gh_once_m3u("playlist_compartilhado___comerciais___anuncios.m3u", "random"),
         gh_once_m3u("playlist_compartilhado___comerciais___volta_de_bloco.m3u", "normal")
       ]
     )
   else
     sequence(
-      id="gh_comercial_finito_programa",
+      id="gh_comercial_finito_" ^ arquivo_break,
       merge=true,
       [
         gh_once_m3u(arquivo_break, "normal"),
         gh_once_m3u("playlist_compartilhado___comerciais___saida_de_bloco.m3u", "normal"),
         gh_once_m3u("playlist_compartilhado___comerciais___anuncios.m3u", "random"),
-        gh_once_m3u("playlist_compartilhado___comerciais___vhts_entre_comerciais.m3u", "random"),
+        gh_once_m3u("playlist_compartilhado___comerciais___vhts_entre_comerciais.m3u", "normal"),
         gh_once_m3u("playlist_compartilhado___comerciais___anuncios.m3u", "random"),
-        gh_once_m3u("playlist_compartilhado___comerciais___vhts_entre_comerciais.m3u", "random"),
+        gh_once_m3u("playlist_compartilhado___comerciais___vhts_entre_comerciais.m3u", "normal"),
         gh_once_m3u("playlist_compartilhado___comerciais___anuncios.m3u", "random"),
         gh_once_m3u("playlist_compartilhado___comerciais___volta_de_bloco.m3u", "normal"),
         gh_once_m3u(arquivo_retorno, "normal")
