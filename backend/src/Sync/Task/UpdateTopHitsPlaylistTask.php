@@ -66,8 +66,9 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
     ];
 
     /**
-     * Program windows from the active Gospel Hits weekly schedule.
-     * Weekdays use ISO numbering: Monday=1 through Sunday=7.
+     * Native playlist history IDs are the reliable source for attribution.
+     * The weekly schedule's actual days and time windows are kept for future
+     * validation, but not used to guess the source playlist of a history row.
      *
      * @var array<string, array{days: int[], start: string, end: string}>
      */
@@ -199,11 +200,10 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
                 return;
             }
 
-            $playWindows = $this->getProgramPlayWindows($station, $nowUtc, $program);
             $selection = $this->selectHighlight(
                 $station,
                 $programPlaylist,
-                $playWindows,
+                $nowUtc->subDays(self::HIGHLIGHT_WINDOW_DAYS),
                 array_map('intval', array_keys($usedMediaIds))
             );
 
@@ -296,20 +296,19 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
      * Select by average audience when at least three sampled plays exist.
      * Fall back to play count, always avoiding chart/highlight duplicates when possible.
      *
-     * @param array<array{start: DateTimeImmutable, end: DateTimeImmutable}> $playWindows
      * @param int[] $excludeMediaIds
      * @return array{media: StationMedia, criterion: string}|null
      */
     private function selectHighlight(
         Station $station,
         StationPlaylist $playlist,
-        array $playWindows,
+        DateTimeImmutable $start,
         array $excludeMediaIds
     ): ?array {
         $audienceRanked = $this->historyRepo->getMostListenedMediaInPlaylist(
             $station,
             $playlist,
-            $playWindows,
+            $start,
             $excludeMediaIds,
             self::MIN_AUDIENCE_PLAYS,
             10
@@ -322,7 +321,7 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
         $playRanked = $this->historyRepo->getMostPlayedMediaInPlaylist(
             $station,
             $playlist,
-            $playWindows,
+            $start,
             $excludeMediaIds,
             10
         );
@@ -336,7 +335,7 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
         $audienceRanked = $this->historyRepo->getMostListenedMediaInPlaylist(
             $station,
             $playlist,
-            $playWindows,
+            $start,
             [],
             self::MIN_AUDIENCE_PLAYS,
             10
@@ -349,7 +348,7 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
         $playRanked = $this->historyRepo->getMostPlayedMediaInPlaylist(
             $station,
             $playlist,
-            $playWindows,
+            $start,
             [],
             10
         );
@@ -361,56 +360,6 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
         return null;
     }
 
-
-    /**
-     * Build UTC intervals for the program's actual station-local airtime.
-     *
-     * @return array<array{start: DateTimeImmutable, end: DateTimeImmutable}>
-     */
-    private function getProgramPlayWindows(
-        Station $station,
-        DateTimeImmutable $nowUtc,
-        string $program
-    ): array {
-        $config = self::HIGHLIGHT_WINDOWS[$program] ?? null;
-        if (null === $config) {
-            return [];
-        }
-
-        $timezone = $station->getTimezoneObject();
-        $nowLocal = Time::nowInTimezone($timezone, $nowUtc);
-        $day = $nowLocal->modify('-' . self::HIGHLIGHT_WINDOW_DAYS . ' days')->setTime(0, 0);
-        $windows = [];
-
-        while ($day <= $nowLocal) {
-            $weekday = (int)$day->format('N');
-            if (in_array($weekday, $config['days'], true)) {
-                $date = $day->format('Y-m-d');
-                $windowStartLocal = new DateTimeImmutable($date . ' ' . $config['start'], $timezone);
-                $windowEndLocal = new DateTimeImmutable($date . ' ' . $config['end'], $timezone);
-                if ($windowEndLocal <= $windowStartLocal) {
-                    $windowEndLocal = $windowEndLocal->modify('+1 day');
-                }
-
-                if ($windowStartLocal < $nowLocal) {
-                    if ($windowEndLocal > $nowLocal) {
-                        $windowEndLocal = $nowLocal;
-                    }
-
-                    if ($windowEndLocal > $windowStartLocal) {
-                        $windows[] = [
-                            'start' => Time::toUtcCarbonImmutable($windowStartLocal),
-                            'end' => Time::toUtcCarbonImmutable($windowEndLocal),
-                        ];
-                    }
-                }
-            }
-
-            $day = $day->modify('+1 day');
-        }
-
-        return $windows;
-    }
 
     private function findPlaylist(Station $station, string $shortName): ?StationPlaylist
     {
