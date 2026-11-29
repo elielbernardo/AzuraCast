@@ -265,9 +265,9 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertNotIn("sh.playlist = :playlist", history)
         self.assertIn("sh.timestamp_end >= :start", history)
 
-    def test_top_hits_only_activates_saturday_between_ten_and_eleven_when_ready(self):
+    def test_top_hits_only_activates_saturday_before_noon_when_ready(self):
         body = assignment_block(self.schedule, "gh_grade_semanal")
-        self.assertIn('time.predicate("6w and 10h-11h")', self.schedule)
+        self.assertIn('time.predicate("6w and 10h-12h")', self.schedule)
         self.assertIn("gh_top_hits_started", self.schedule)
         self.assertIn("gh_top_hits_completed", self.schedule)
         self.assertIn("gh_top_hits_ready", body)
