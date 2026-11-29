@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-namespace App\\Sync\\Task;
+namespace App\Sync\Task;
 
-use App\\Entity\\Enums\\PlaylistSources;
-use App\\Entity\\Repository\\SongHistoryRepository;
-use App\\Entity\\Repository\\StationPlaylistMediaRepository;
-use App\\Entity\\Station;
-use App\\Entity\\StationMedia;
-use App\\Entity\\StationPlaylist;
-use App\\Entity\\StationPlaylistMedia;
-use App\\Message\\WritePlaylistFileMessage;
-use App\\Utilities\\Time;
+use App\Entity\Enums\PlaylistSources;
+use App\Entity\Repository\SongHistoryRepository;
+use App\Entity\Repository\StationPlaylistMediaRepository;
+use App\Entity\Station;
+use App\Entity\StationMedia;
+use App\Entity\StationPlaylist;
+use App\Entity\StationPlaylistMedia;
+use App\Message\WritePlaylistFileMessage;
+use App\Utilities\Time;
 use DateTimeImmutable;
-use Symfony\\Component\\Filesystem\\Filesystem;
-use Symfony\\Component\\Messenger\\MessageBus;
+use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Messenger\MessageBus;
 
 /**
  * Refreshes the Gospel Hits Top Hits show every Saturday at 09:00 station time.
