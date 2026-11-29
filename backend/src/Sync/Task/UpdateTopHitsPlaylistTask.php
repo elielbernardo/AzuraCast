@@ -29,10 +29,10 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
     private const string STATION_SHORT_NAME = 'gospelhits';
     private const string TOP_HITS_SHORT_NAME = 'top_hits';
     private const string OPENING_SHORT_NAME = 'abertura_top_hits';
-    private const string VHTS_SHORT_NAME = 'vhts_top_hits';
-    private const string TOP_HITS_ANNOUNCEMENT_SHORT_NAME = 'avisos_top_hits';
-    private const string TOP_HITS_BREAK_SHORT_NAME = 'break_top_hits';
-    private const string TOP_HITS_RETURN_SHORT_NAME = 'retorno_top_hits';
+    private const string VHTS_SHORT_NAME = 'vhts__top_hits';
+    private const string TOP_HITS_ANNOUNCEMENT_SHORT_NAME = 'vinhetas___top_hits___02___avisos';
+    private const string TOP_HITS_BREAK_SHORT_NAME = 'vinhetas___top_hits___03___break';
+    private const string TOP_HITS_RETURN_SHORT_NAME = 'vinhetas___top_hits___04___retorno';
 
 
     private const int REQUIRED_SONGS = 10;
@@ -141,16 +141,7 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
             }
         }
 
-        $closingPlaylist = null;
-        foreach ($station->playlists as $candidatePlaylist) {
-            if (
-                StationPlaylist::generateShortName($candidatePlaylist->name) === 'top_hits_encerramento'
-                || StationPlaylist::generateShortName($candidatePlaylist->name) === 'encerramento_top_hits'
-            ) {
-                $closingPlaylist = $candidatePlaylist;
-                break;
-            }
-        }
+        $closingPlaylist = $this->findPlaylist($station, self::TOP_HITS_CLOSING_SHORT_NAME);
 
         if (
             !($closingPlaylist instanceof StationPlaylist)
