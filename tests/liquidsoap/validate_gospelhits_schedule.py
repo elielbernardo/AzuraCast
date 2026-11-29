@@ -234,6 +234,9 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn("getMostListenedMediaInPlaylist", task)
         self.assertIn("getMostPlayedMediaInPlaylist", task)
         self.assertIn("vhts_top_hits", task)
+        self.assertIn("avisos_top_hits", task)
+        self.assertIn("break_top_hits", task)
+        self.assertIn("retorno_top_hits", task)
         self.assertIn("getMostListenedMediaInPlaylist", task)
         self.assertIn("getMostPlayedMediaInPlaylist", task)
         self.assertIn("array_reverse($ranking)", task)
@@ -265,6 +268,7 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn("sh.timestamp_end >= :start", history)
         self.assertIn("average_listeners", history)
         self.assertIn("minimumAudiencePlays", history)
+        self.assertIn("getMostPlayedMediaInPlaylist", history)
 
     def test_top_hits_only_activates_saturday_before_noon_when_ready(self):
         body = assignment_block(self.schedule, "gh_grade_semanal")
