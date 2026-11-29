@@ -94,7 +94,7 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
             }
 
             $nowLocal = Time::nowInTimezone($station->getTimezoneObject(), $nowUtc);
-            if ('6 9' !== $nowLocal->format('N G')) {
+            if (!$force && '6 9' !== $nowLocal->format('N G')) {
                 continue;
             }
 
@@ -246,17 +246,18 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
         // The global ranking is returned #1 first; store it as a countdown (#10 to #1).
         $countdown = array_reverse($ranking);
 
-        // The first eight pairs contain six chart songs and two highlights.
-        // Therefore the Liquidsoap callback inserts the commercial break after pair eight.
+        // Keep ranking positions #10 through #5 together before the break.
+        // The three program highlights then run consecutively after the break,
+        // followed by ranking positions #4 through #1.
         $orderedPairs = [
             ['vht10', $countdown[0]],
             ['vht9', $countdown[1]],
-            ['destaque_classic_hits', $highlights['classic_hits']['media']],
             ['vht8', $countdown[2]],
             ['vht7', $countdown[3]],
-            ['destaque_gospel_beats', $highlights['gospel_beats']['media']],
             ['vht6', $countdown[4]],
             ['vht5', $countdown[5]],
+            ['destaque_classic_hits', $highlights['classic_hits']['media']],
+            ['destaque_gospel_beats', $highlights['gospel_beats']['media']],
             ['destaque_gospel_club', $highlights['gospel_club']['media']],
             ['vht4', $countdown[6]],
             ['vht3', $countdown[7]],
