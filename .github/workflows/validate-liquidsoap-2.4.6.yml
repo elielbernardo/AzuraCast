@@ -108,6 +108,7 @@ jobs:
             --entrypoint sh \
             azuracast-liquidsoap-test:${GITHUB_SHA} \
             -ec '
+              liquidsoap --check /tests/gospelhits-buffer-crossfade-smoke.liq
               set +e
               timeout --signal=TERM --kill-after=3s 12s liquidsoap /tests/gospelhits-buffer-crossfade-smoke.liq > /tmp/gh-buffer-smoke.log 2>&1
               result=$?
