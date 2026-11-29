@@ -156,7 +156,7 @@ final class SongHistoryRepository extends AbstractStationBasedRepository
                     ) AS average_listeners,
                     COUNT(sh.id) AS play_count,
                     MAX(sh.timestamp_end) AS last_played
-                FROM App\\Entity\\SongHistory sh
+                FROM App\Entity\SongHistory sh
                 JOIN sh.media sm
                 JOIN sh.playlist p
                 WHERE sh.station = :station
@@ -207,7 +207,7 @@ final class SongHistoryRepository extends AbstractStationBasedRepository
             <<<'DQL'
                 SELECT sm.id AS media_id, COUNT(sh.id) AS play_count,
                     MAX(sh.timestamp_end) AS last_played
-                FROM App\\Entity\\SongHistory sh
+                FROM App\Entity\SongHistory sh
                 JOIN sh.media sm
                 JOIN sh.playlist p
                 WHERE sh.station = :station
