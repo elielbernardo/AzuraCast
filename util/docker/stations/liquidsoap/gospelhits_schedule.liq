@@ -384,12 +384,57 @@ gh_programa_ultimo_volume = sequence([gh_entrada_ultimo_volume, gh_ultimo_volume
 gh_programa_gospel_club = sequence([gh_entrada_gospel_club, gh_gospel_club])
 gh_programa_gospel_club_sabado = sequence([gh_entrada_gospel_club_sabado, gh_gospel_club])
 
+
+# Top Hits: contagem regressiva de 10 para 1, sem comerciais internos.
+# A abertura anuncia a #10. A playlist de pontes deve conter, em ordem,
+# as chamadas das posicoes #9 ate #1. As tres primeiras sao os destaques.
+gh_top_hits_calls = gh_source(
+  azuracast.utilities.drop_metadata(
+    playlist(
+      id="gh_top_hits_rank_calls",
+      mime_type="audio/x-mpegurl",
+      mode="normal",
+      reload_mode="watch",
+      gh_playlist_dir ^ "playlist_vhts__top_hits.m3u"
+    )
+  )
+)
+
+gh_top_hits_counter = ref(0)
+
+def gh_top_hits_callback(contador, metadata) =
+  contador := contador() + 1
+  if contador() >= 10 then
+    log("GOSPEL HITS: Top Hits terminou apos a primeira colocada; retornando a rotacao geral")
+    blank()
+  else
+    gh_top_hits_calls
+  end
+end
+
+gh_top_hits_musical = append(
+  id="gh_top_hits_musical",
+  merge=false,
+  gh_once_m3u("playlist_top_hits.m3u", "normal"),
+  fun (metadata) -> gh_top_hits_callback(gh_top_hits_counter, metadata)
+)
+
+gh_programa_top_hits = sequence(
+  id="gh_programa_top_hits",
+  [
+    # Esta abertura deve anunciar a 10a colocada.
+    gh_once_m3u("playlist_abertura_top_hits.m3u", "normal"),
+    gh_top_hits_musical
+  ]
+)
+
 # Grade semanal: o bloco de entrada toca antes de cada programa.
 # O switch e track-sensitive para nao cortar a musica anterior.
 gh_grade_semanal = switch(
   id="gh_grade_semanal",
   track_sensitive=true,
   [
+    ({6w and 10h and file.exists("/var/azuracast/stations/gospelhits/temp/top_hits_ready")}, gh_programa_top_hits),
     ({12h-13h}, gh_programa_super_sequencia),
 
     ({(1w or 2w or 3w or 4w or 5w or 6w) and 13h-14h}, gh_programa_classic_hits),
