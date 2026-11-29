@@ -394,7 +394,7 @@ gh_top_hits_started = ref(false)
 gh_top_hits_completed = ref(false)
 
 def gh_top_hits_closing() =
-  gh_once_m3u("playlist_vinhetas___top_hits___05___encerramento.m3u", "normal")
+  gh_once_m3u("playlist_encerramento_top_hits.m3u", "normal")
 end
 
 def gh_top_hits_ready() =
@@ -425,8 +425,8 @@ def gh_top_hits_after_track(metadata) =
   if gh_top_hits_counter() == 16 then
     log("GOSPEL HITS: Top Hits chegou a seis musicas do ranking; iniciando intervalo comercial")
     gh_bloco_comercial_finito(
-      "playlist_vinhetas___top_hits___03___break.m3u",
-      "playlist_vinhetas___top_hits___04___retorno.m3u"
+      "playlist_break_top_hits.m3u",
+      "playlist_volta_de_broco_top_hits.m3u"
     )
   else
     if gh_top_hits_counter() >= 26 then
@@ -445,7 +445,7 @@ gh_entrada_top_hits = sequence(
   [
     gh_once_m3u("playlist_compartilhado___comerciais___saida_de_bloco.m3u", "normal"),
     gh_once_m3u("playlist_compartilhado___comerciais___anuncios.m3u", "random"),
-    gh_once_m3u("playlist_vinhetas___top_hits___02___avisos.m3u", "normal"),
+    gh_once_m3u("playlist_aviso___top_hits.m3u", "normal"),
     gh_once_m3u("playlist_compartilhado___comerciais___vhts_entre_comerciais.m3u", "normal"),
     gh_once_m3u("playlist_compartilhado___comerciais___anuncios.m3u", "random"),
     gh_once_m3u("playlist_compartilhado___comerciais___vhts_entre_comerciais.m3u", "normal"),
