@@ -52,6 +52,65 @@ final class SongHistoryRepository extends AbstractStationBasedRepository
             ->execute();
     }
 
+
+    /**
+     * Return distinct music media ordered by completed plays in the trailing period.
+     *
+     * Commercial, announcement, jingle, and Top Hits playlist history is excluded
+     * so the weekly chart is based on songs played as music.
+     *
+     * @return StationMedia[]
+     */
+    public function getMostPlayedMedia(
+        Station $station,
+        DateTimeImmutable $start,
+        int $limit = 10
+    ): array {
+        $rows = $this->em->createQuery(
+            <<<'DQL'
+                SELECT IDENTITY(sh.media) AS media_id, COUNT(sh.id) AS play_count,
+                    MAX(sh.timestamp_end) AS last_played
+                FROM App\Entity\SongHistory sh
+                JOIN sh.media sm
+                JOIN sh.playlist p
+                WHERE sh.station = :station
+                AND sh.timestamp_end IS NOT NULL
+                AND sh.timestamp_end >= :start
+                AND sh.is_visible = 1
+                AND p.is_jingle = 0
+                AND LOWER(p.name) NOT LIKE :commercial
+                AND LOWER(p.name) NOT LIKE :announcement
+                AND LOWER(p.name) NOT LIKE :jingle
+                AND LOWER(p.name) NOT LIKE :opening
+                AND LOWER(p.name) NOT LIKE :break
+                AND LOWER(p.name) NOT LIKE :return
+                AND LOWER(p.name) NOT LIKE :topHits
+                GROUP BY IDENTITY(sh.media)
+                ORDER BY play_count DESC, last_played DESC, media_id ASC
+            DQL
+        )->setParameter('station', $station)
+            ->setParameter('start', $start)
+            ->setParameter('commercial', '%comercial%')
+            ->setParameter('announcement', '%anuncio%')
+            ->setParameter('jingle', '%vinheta%')
+            ->setParameter('opening', '%abertura%')
+            ->setParameter('break', '%break%')
+            ->setParameter('return', '%retorno%')
+            ->setParameter('topHits', '%top hits%')
+            ->setMaxResults(max(1, $limit))
+            ->getArrayResult();
+
+        $media = [];
+        foreach ($rows as $row) {
+            $record = $this->em->getReference(StationMedia::class, (int)$row['media_id']);
+            if ($record instanceof StationMedia) {
+                $media[] = $record;
+            }
+        }
+
+        return $media;
+    }
+
     public function updateSongFromNowPlaying(
         Station $station,
         SongInterface $song
