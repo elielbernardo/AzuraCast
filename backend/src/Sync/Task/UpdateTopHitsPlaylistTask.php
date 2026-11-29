@@ -74,7 +74,7 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
     private const HIGHLIGHT_WINDOWS = [
         'classic_hits' => ['days' => [1, 2, 3, 4, 5, 6], 'start' => '13:00', 'end' => '14:00'],
         'gospel_beats' => ['days' => [1, 2, 3, 4, 5, 6], 'start' => '14:00', 'end' => '15:00'],
-        'gospel_club' => ['days' => [5, 6], 'start' => '21:00', 'end' => '24:00'],
+        'gospel_club' => ['days' => [5, 6], 'start' => '21:00', 'end' => '00:00'],
     ];
 
     public function __construct(
@@ -388,6 +388,9 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
                 $date = $day->format('Y-m-d');
                 $windowStartLocal = new DateTimeImmutable($date . ' ' . $config['start'], $timezone);
                 $windowEndLocal = new DateTimeImmutable($date . ' ' . $config['end'], $timezone);
+                if ($windowEndLocal <= $windowStartLocal) {
+                    $windowEndLocal = $windowEndLocal->modify('+1 day');
+                }
 
                 if ($windowStartLocal < $nowLocal) {
                     if ($windowEndLocal > $nowLocal) {
