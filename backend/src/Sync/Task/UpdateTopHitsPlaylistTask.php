@@ -34,7 +34,6 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
     private const int REQUIRED_SONGS = 10;
     private const int REQUIRED_VHTS = 13;
     private const int CHART_WINDOW_DAYS = 7;
-    private const int HIGHLIGHT_WINDOW_DAYS = 30;
     private const int MIN_AUDIENCE_PLAYS = 3;
 
     /** @var array<string, string> */
@@ -63,19 +62,6 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
         'classic_hits' => 'classic_hits',
         'gospel_beats' => 'gospel_beats',
         'gospel_club' => 'gospel_club',
-    ];
-
-    /**
-     * Native playlist history IDs are the reliable source for attribution.
-     * The weekly schedule's actual days and time windows are kept for future
-     * validation, but not used to guess the source playlist of a history row.
-     *
-     * @var array<string, array{days: int[], start: string, end: string}>
-     */
-    private const HIGHLIGHT_WINDOWS = [
-        'classic_hits' => ['days' => [1, 2, 3, 4, 5, 6], 'start' => '13:00', 'end' => '14:00'],
-        'gospel_beats' => ['days' => [1, 2, 3, 4, 5, 6], 'start' => '14:00', 'end' => '15:00'],
-        'gospel_club' => ['days' => [5, 6], 'start' => '21:00', 'end' => '00:00'],
     ];
 
     public function __construct(
