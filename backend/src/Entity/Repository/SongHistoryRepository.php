@@ -164,7 +164,7 @@ final class SongHistoryRepository extends AbstractStationBasedRepository
                     ) AS average_listeners,
                     COUNT(sh.id) AS play_count,
                     MAX(sh.timestamp_end) AS last_played
-                FROM App\\Entity\\SongHistory sh
+                FROM App\Entity\SongHistory sh
                 JOIN sh.media sm
                 WHERE sh.station = :station
                 AND sh.timestamp_end IS NOT NULL
@@ -172,7 +172,7 @@ final class SongHistoryRepository extends AbstractStationBasedRepository
                 AND (COALESCE(sh.listeners_start, 0) > 0 OR COALESCE(sh.listeners_end, 0) > 0)
                 AND EXISTS (
                     SELECT spm.id
-                    FROM App\\Entity\\StationPlaylistMedia spm
+                    FROM App\Entity\StationPlaylistMedia spm
                     WHERE spm.media = sm
                     AND spm.playlist = :playlist
                 )
@@ -228,14 +228,14 @@ final class SongHistoryRepository extends AbstractStationBasedRepository
             <<<'DQL'
                 SELECT sm.id AS media_id, COUNT(sh.id) AS play_count,
                     MAX(sh.timestamp_end) AS last_played
-                FROM App\\Entity\\SongHistory sh
+                FROM App\Entity\SongHistory sh
                 JOIN sh.media sm
                 WHERE sh.station = :station
                 AND sh.timestamp_end IS NOT NULL
                 AND sh.is_visible = 1
                 AND EXISTS (
                     SELECT spm.id
-                    FROM App\\Entity\\StationPlaylistMedia spm
+                    FROM App\Entity\StationPlaylistMedia spm
                     WHERE spm.media = sm
                     AND spm.playlist = :playlist
                 )
