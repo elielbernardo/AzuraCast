@@ -262,6 +262,20 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn("$orderedMedia[] = $vhtTracks[$vhtName]", task)
         self.assertIn("'playlist_entries' => count($orderedMedia)", task)
         self.assertIn("top_hits_ready", task)
+        self.assertIn("if (!$force && '6 9' !== $nowLocal->format('N G'))", task)
+
+        ordered_pairs_start = task.index("$orderedPairs = [")
+        ordered_pairs_end = task.index("];", ordered_pairs_start)
+        ordered_pairs = task[ordered_pairs_start:ordered_pairs_end]
+        pair_order = re.findall(r"\['(vht\d+|destaque_[a-z_]+)'", ordered_pairs)
+        self.assertEqual(
+            pair_order,
+            [
+                "vht10", "vht9", "vht8", "vht7", "vht6", "vht5",
+                "destaque_classic_hits", "destaque_gospel_beats", "destaque_gospel_club",
+                "vht4", "vht3", "vht2", "vht1",
+            ],
+        )
 
         for vht in [
             "radio gospel hits - vht1", "radio gospel hits - vht2",
