@@ -33,7 +33,6 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
     private const string TOP_HITS_ANNOUNCEMENT_SHORT_NAME = 'avisos_top_hits';
     private const string TOP_HITS_BREAK_SHORT_NAME = 'break_top_hits';
     private const string TOP_HITS_RETURN_SHORT_NAME = 'retorno_top_hits';
-    private const string TOP_HITS_CLOSING_SHORT_NAME = 'encerramento_top_hits';
 
 
     private const int REQUIRED_SONGS = 10;
@@ -130,7 +129,6 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
             self::TOP_HITS_ANNOUNCEMENT_SHORT_NAME,
             self::TOP_HITS_BREAK_SHORT_NAME,
             self::TOP_HITS_RETURN_SHORT_NAME,
-            self::TOP_HITS_CLOSING_SHORT_NAME,
         ];
         foreach ($requiredTopHitsPlaylists as $requiredShortName) {
             $requiredPlaylist = $this->findPlaylist($station, $requiredShortName);
@@ -141,6 +139,29 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
                 );
                 return;
             }
+        }
+
+        $closingPlaylist = null;
+        foreach ($station->playlists as $candidatePlaylist) {
+            if (
+                StationPlaylist::generateShortName($candidatePlaylist->name) === 'top_hits_encerramento'
+                || StationPlaylist::generateShortName($candidatePlaylist->name) === 'encerramento_top_hits'
+            ) {
+                $closingPlaylist = $candidatePlaylist;
+                break;
+            }
+        }
+
+        if (
+            !($closingPlaylist instanceof StationPlaylist)
+            || !$this->isSongsPlaylist($closingPlaylist)
+            || $closingPlaylist->media_items->count() < 1
+        ) {
+            $this->logger->warning(
+                'Top Hits was not activated: the separate closing-jingle playlist is missing.',
+                ['station' => $station->short_name]
+            );
+            return;
         }
 
         $vhtTracks = [];
