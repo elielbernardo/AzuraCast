@@ -118,14 +118,8 @@ def gh_musica_com_ponte_sem_comercial(id_fluxo, musica, arquivo_ponte) =
   )
 end
 
-# Um bloco comercial completo. rotate.merge percorre as fontes na ordem
-# declarada, consumindo uma faixa de cada fonte por ciclo e mesclando-as
-# em uma unica faixa logica. As tres posicoes de anuncios sao intencionais.
-# A cada seis faixas musicais (cada uma agrupada com sua ponte), executa
-# um bloco comercial. Cada programa regular tem contador proprio; a Super
-# Sequencia e deliberadamente excluida desta rotacao.
-# Bloco comercial exclusivo deste programa: BREAK antes dos anuncios
-# e RETORNO depois da vinheta compartilhada de volta.
+# Fontes de reproducao dos programas. Cada fluxo tem seu proprio contador
+# e usa a ponte especifica do programa antes do bloco comercial finito.
 gh_classic_hits = gh_musica_com_ponte_e_comercial(
   "gh_classic_hits",
   playlist_classic_hits,
