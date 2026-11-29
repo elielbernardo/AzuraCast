@@ -195,7 +195,9 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn('playlist_vinhetas___top_hits___03___break.m3u', callback)
         self.assertIn('playlist_vinhetas___top_hits___04___retorno.m3u', callback)
         self.assertIn('gh_top_hits_closing', callback)
-        self.assertIn('closing.on_track', self.schedule)
+        self.assertIn('closing.on_position', self.schedule)
+        self.assertIn('remaining=true', self.schedule)
+        self.assertIn('position=0.0', self.schedule)
         self.assertIn('gh_top_hits_completed := true', self.schedule)
         self.assertIn('playlist_vinhetas___top_hits___05___encerramento.m3u', self.schedule)
 
