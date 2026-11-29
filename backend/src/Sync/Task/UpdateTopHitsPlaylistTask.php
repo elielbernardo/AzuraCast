@@ -111,11 +111,23 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
 
         // The query returns #1 first; store #10 first so the show counts down.
         $countdown = array_reverse($ranking);
+        $rankCallTracks = $rankCalls->media_items->toArray();
 
-        $this->em->wrapInTransaction(function () use ($topHits, $countdown): void {
+        // Interleave the nine recorded calls (#9 through #1) between the ten songs.
+        // The opening playlist announces #10 before this ordered playlist begins.
+        $orderedMedia = [];
+        foreach ($countdown as $index => $media) {
+            $orderedMedia[] = $media;
+
+            if ($index < self::REQUIRED_RANK_CALLS) {
+                $orderedMedia[] = $rankCallTracks[$index]->media;
+            }
+        }
+
+        $this->em->wrapInTransaction(function () use ($topHits, $orderedMedia): void {
             $this->playlistMediaRepo->emptyPlaylist($topHits);
 
-            foreach ($countdown as $index => $media) {
+            foreach ($orderedMedia as $index => $media) {
                 $association = new StationPlaylistMedia($topHits, $media);
                 $association->weight = $index + 1;
                 $association->is_queued = true;
@@ -137,7 +149,8 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
             [
                 'station' => $station->short_name,
                 'songs' => count($countdown),
-                'rank_calls' => $rankCalls->media_items->count(),
+                'rank_calls' => self::REQUIRED_RANK_CALLS,
+                'playlist_entries' => count($orderedMedia),
                 'ready_file' => $readyFile,
             ]
         );
