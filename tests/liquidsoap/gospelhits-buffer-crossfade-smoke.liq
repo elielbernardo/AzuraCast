@@ -19,15 +19,18 @@ autodj_buffered_smoke = buffer(
   autodj_dynamic_smoke
 )
 
+def gospel_hits_smoke_transition(old, new) =
+  cross.simple(
+    old.source,
+    new.source,
+    fade_in=1.5,
+    fade_out=1.5
+  )
+end
+
 crossfaded_smoke = cross(
   duration=1.5,
-  fun (old, new) ->
-    cross.simple(
-      old.source,
-      new.source,
-      fade_in=1.5,
-      fade_out=1.5
-    ),
+  gospel_hits_smoke_transition,
   autodj_buffered_smoke
 )
 
