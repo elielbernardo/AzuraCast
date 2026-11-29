@@ -394,16 +394,7 @@ gh_top_hits_started = ref(false)
 gh_top_hits_completed = ref(false)
 
 def gh_top_hits_closing() =
-  closing = gh_once_m3u("playlist_vinhetas___top_hits___05___encerramento.m3u", "normal")
-  closing.on_position(
-    position=0.0,
-    remaining=true,
-    synchronous=true,
-    fun (position, metadata) ->
-      gh_top_hits_completed := true
-      log("GOSPEL HITS: encerramento do Top Hits executado")
-  )
-  closing
+  gh_once_m3u("playlist_vinhetas___top_hits___05___encerramento.m3u", "normal")
 end
 
 def gh_top_hits_ready() =
@@ -418,6 +409,7 @@ def gh_top_hits_ready() =
     else
       if file.exists("/var/azuracast/stations/gospelhits/temp/top_hits_ready") then
         gh_top_hits_started := true
+        gh_top_hits_counter := 0
         true
       else
         false
@@ -426,6 +418,8 @@ def gh_top_hits_ready() =
   end
 end
 
+# The chart source contains 26 entries: 13 recorded VHTs and 13 songs.
+# This callback is a source callback and MUST always return a source.
 def gh_top_hits_after_track(metadata) =
   gh_top_hits_counter := gh_top_hits_counter() + 1
   if gh_top_hits_counter() == 16 then
@@ -437,9 +431,10 @@ def gh_top_hits_after_track(metadata) =
   else
     if gh_top_hits_counter() >= 26 then
       log("GOSPEL HITS: ranking concluido; executando encerramento do Top Hits")
+      gh_top_hits_completed := true
       gh_top_hits_closing()
     else
-      null
+      source.blank()
     end
   end
 end
