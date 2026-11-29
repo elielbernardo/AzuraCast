@@ -30,6 +30,11 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
     private const string TOP_HITS_SHORT_NAME = 'top_hits';
     private const string OPENING_SHORT_NAME = 'abertura_top_hits';
     private const string VHTS_SHORT_NAME = 'vhts_top_hits';
+    private const string TOP_HITS_CLOSING_SHORT_NAME = 'top_hits';
+    private const string TOP_HITS_ANNOUNCEMENT_SHORT_NAME = 'avisos_top_hits';
+    private const string TOP_HITS_BREAK_SHORT_NAME = 'break_top_hits';
+    private const string TOP_HITS_RETURN_SHORT_NAME = 'retorno_top_hits';
+
 
     private const int REQUIRED_SONGS = 10;
     private const int REQUIRED_VHTS = 13;
@@ -119,6 +124,23 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
                 ['station' => $station->short_name]
             );
             return;
+        }
+
+        $requiredTopHitsPlaylists = [
+            self::TOP_HITS_CLOSING_SHORT_NAME,
+            self::TOP_HITS_ANNOUNCEMENT_SHORT_NAME,
+            self::TOP_HITS_BREAK_SHORT_NAME,
+            self::TOP_HITS_RETURN_SHORT_NAME,
+        ];
+        foreach ($requiredTopHitsPlaylists as $requiredShortName) {
+            $requiredPlaylist = $this->findPlaylist($station, $requiredShortName);
+            if (!$this->isSongsPlaylist($requiredPlaylist) || $requiredPlaylist->media_items->count() < 1) {
+                $this->logger->warning(
+                    'Top Hits was not activated: a required opening, notice, break, return, or closing playlist is missing.',
+                    ['station' => $station->short_name, 'playlist' => $requiredShortName]
+                );
+                return;
+            }
         }
 
         $vhtTracks = [];
