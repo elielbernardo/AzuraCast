@@ -39,6 +39,7 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
     private const int REQUIRED_SONGS = 10;
     private const int REQUIRED_VHTS = 13;
     private const int CHART_WINDOW_DAYS = 7;
+    private const int HIGHLIGHT_WINDOW_DAYS = 30;
     private const int MIN_AUDIENCE_PLAYS = 3;
 
     /** @var array<string, string> */
@@ -185,6 +186,7 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
         }
 
         $topHitsStart = $nowUtc->subDays(self::CHART_WINDOW_DAYS);
+        $highlightStart = $nowUtc->subDays(self::HIGHLIGHT_WINDOW_DAYS);
         $ranking = $this->historyRepo->getMostPlayedMedia(
             $station,
             $topHitsStart,
@@ -225,7 +227,7 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
             $selection = $this->selectHighlight(
                 $station,
                 $programPlaylist,
-                $topHitsStart,
+                $highlightStart,
                 array_map('intval', array_keys($usedMediaIds))
             );
 
