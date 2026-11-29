@@ -127,7 +127,6 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
             || !$this->isSongsPlaylist($opening)
             || !$this->isSongsPlaylist($vhtsPlaylist)
             || $opening->media_items->count() < 1
-            || $vhtsPlaylist->media_items->count() < self::REQUIRED_VHTS
         ) {
             $this->logger->warning(
                 'Top Hits was not activated: the chart, opening, or 13-track VHTs playlist is not ready.',
@@ -137,14 +136,12 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
         }
 
         $vhtTracks = [];
+        $missingVhts = [];
         foreach (self::RANK_VHTS as $key => $expectedName) {
             $media = $this->findMediaByName($vhtsPlaylist, $expectedName);
             if (!$media instanceof StationMedia) {
-                $this->logger->warning(
-                    'Top Hits was not activated: a ranking VHT is missing from the VHTs – Top Hits playlist.',
-                    ['station' => $station->short_name, 'missing_vht' => $expectedName]
-                );
-                return;
+                $missingVhts[] = $expectedName;
+                continue;
             }
 
             $vhtTracks[$key] = $media;
@@ -153,14 +150,18 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
         foreach (self::HIGHLIGHT_VHTS as $key => $expectedName) {
             $media = $this->findMediaByName($vhtsPlaylist, $expectedName);
             if (!$media instanceof StationMedia) {
-                $this->logger->warning(
-                    'Top Hits was not activated: a program-highlight VHT is missing from the VHTs – Top Hits playlist.',
-                    ['station' => $station->short_name, 'missing_vht' => $expectedName]
-                );
-                return;
+                $missingVhts[] = $expectedName;
+                continue;
             }
 
             $vhtTracks['destaque_' . $key] = $media;
+        }
+
+        if ($missingVhts !== []) {
+            $this->logger->warning(
+                'Top Hits will not use missing VHTs; matching chart positions and highlights will be omitted.',
+                ['station' => $station->short_name, 'missing_vhts' => $missingVhts]
+            );
         }
 
         $ranking = $this->historyRepo->getMostPlayedMedia(
