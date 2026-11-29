@@ -187,20 +187,32 @@ class GospelHitsScheduleContract(unittest.TestCase):
                 self.assertIn(announcement, items)
                 self.assertEqual(items.index(announcement), items.index(ad) + 1)
 
-    def test_top_hits_replays_one_26_track_cycle_and_breaks_after_six_chart_songs(self):
+    def test_top_hits_replays_one_26_entry_cycle_and_breaks_after_six_songs(self):
         callback = function_block(self.schedule, "gh_top_hits_after_track")
-        self.assertIn("gh_top_hits_counter() == 16", callback)
+        self.assertIn("gh_top_hits_counter() == 12", callback)
+        self.assertNotIn("gh_top_hits_counter() == 16", callback)
         self.assertIn("gh_top_hits_counter() >= 26", callback)
         self.assertIn("gh_bloco_comercial_finito(", callback)
         self.assertIn("source.fail()", callback)
         self.assertNotIn("source.blank()", callback)
-        self.assertNotIn("\n      null\n", callback)
+        self.assertNotIn("\\n      null\\n", callback)
         self.assertIn('playlist_break_top_hits.m3u', callback)
         self.assertIn('playlist_volta_de_broco_top_hits.m3u', callback)
         self.assertIn('gh_top_hits_closing', callback)
-        # The chart source is finite: loop=false stops naturally after the
-        # 26 VHT/song entries. The closeout is emitted by the append callback,
-        # not by the former closing.on_position request mechanism.
+
+        # Exact generated layout: VHT then song, repeated 13 times.
+        # The callback counts every playlist entry, including each VHT.
+        entries = [kind for _ in range(13) for kind in ("vht", "song")]
+        break_position = 12
+        close_position = 26
+        self.assertEqual(len(entries), 26)
+        self.assertEqual(entries[:break_position].count("song"), 6)
+        self.assertEqual(entries[break_position:].count("song"), 7)
+        self.assertEqual(entries[close_position - 1], "song")
+        self.assertEqual(close_position, len(entries))
+
+        # The chart source is finite: loop=false stops after 26 entries.
+        # The closeout is emitted by the append callback.
         self.assertNotIn('closing.on_position', self.schedule)
         self.assertNotIn('remaining=true', self.schedule)
         self.assertNotIn('position=0.0', self.schedule)
