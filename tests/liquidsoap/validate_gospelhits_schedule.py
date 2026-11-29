@@ -226,6 +226,11 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn("REQUIRED_VHTS = 13", task)
         self.assertIn("HIGHLIGHT_WINDOW_DAYS = 30", task)
         self.assertIn("MIN_AUDIENCE_PLAYS = 3", task)
+        self.assertIn("HIGHLIGHT_WINDOWS", task)
+        self.assertIn("'start' => '13:00', 'end' => '14:00'", task)
+        self.assertIn("'start' => '14:00', 'end' => '15:00'", task)
+        self.assertIn("'days' => [5, 6], 'start' => '21:00', 'end' => '00:00'", task)
+        self.assertIn("getProgramPlayWindows", task)
         self.assertIn("getMostListenedMediaInPlaylist", task)
         self.assertIn("getMostPlayedMediaInPlaylist", task)
         self.assertIn("array_reverse($ranking)", task)
@@ -253,6 +258,11 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn("sh.listeners_end", history)
         self.assertIn("COALESCE(sh.listeners_start, 0) > 0", history)
         self.assertIn("getMostPlayedMediaInPlaylist", history)
+        self.assertIn("StationPlaylistMedia spm", history)
+        self.assertIn("spm.media = sm", history)
+        self.assertIn("sh.timestamp_start >= :", history)
+        self.assertIn("sh.timestamp_start < :", history)
+        self.assertNotIn("sh.playlist = :playlist", history)
         self.assertIn("sh.timestamp_end >= :start", history)
 
     def test_top_hits_only_activates_saturday_between_ten_and_eleven_when_ready(self):
