@@ -36,7 +36,6 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
 
 
     private const int REQUIRED_SONGS = 10;
-    private const int REQUIRED_VHTS = 13;
     private const int CHART_WINDOW_DAYS = 7;
     private const int MIN_AUDIENCE_PLAYS = 3;
 
@@ -119,7 +118,7 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
             || $opening->media_items->count() < 1
         ) {
             $this->logger->warning(
-                'Top Hits was not activated: the chart, opening, or 13-track VHTs playlist is not ready.',
+                'Top Hits was not activated: the chart, opening, or VHTs playlist is not ready.',
                 ['station' => $station->short_name]
             );
             return;
