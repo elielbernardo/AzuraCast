@@ -14,6 +14,14 @@ playlist_gospel_rock = playlist("/tmp/gh-smoke-empty.m3u")
 playlist_pop_hits = playlist("/tmp/gh-smoke-empty.m3u")
 playlist_ultimo_volume = playlist("/tmp/gh-smoke-empty.m3u")
 playlist_gospel_club = playlist("/tmp/gh-smoke-empty.m3u")
+
+# Top Hits native playlists and program jingles used by the custom schedule.
+playlist_top_hits = playlist("/tmp/gh-smoke-empty.m3u")
+playlist_abertura_top_hits = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
+playlist_vinhetas___top_hits___02___avisos = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
+playlist_vinhetas___top_hits___03___break = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
+playlist_vinhetas___top_hits___04___retorno = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
+playlist_vinhetas___top_hits___05___encerramento = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
 playlist_vinhetas_pontes_28rotacao_geral29 = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
 
 playlist_compartilhado___comerciais___saida_de_bloco = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
