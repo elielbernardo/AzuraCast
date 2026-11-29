@@ -192,6 +192,8 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn("gh_top_hits_counter() == 16", callback)
         self.assertIn("gh_top_hits_counter() >= 26", callback)
         self.assertIn("gh_bloco_comercial_finito(", callback)
+        self.assertIn("source.blank()", callback)
+        self.assertNotIn("\n      null\n", callback)
         self.assertIn('playlist_vinhetas___top_hits___03___break.m3u', callback)
         self.assertIn('playlist_vinhetas___top_hits___04___retorno.m3u', callback)
         self.assertIn('gh_top_hits_closing', callback)
