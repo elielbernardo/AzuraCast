@@ -389,7 +389,7 @@ gh_programa_gospel_club_sabado = sequence([gh_entrada_gospel_club_sabado, gh_gos
 # A pausa comercial entra depois das seis musicas do ranking (#10 a #5).
 # A playlist gerada e finita: nao pode usar gh_once_m3u, que toca apenas uma faixa.
 gh_top_hits_counter = ref(0)
-gh_top_hits_time = time.predicate("6w and 10h-11h")
+gh_top_hits_time = time.predicate("6w and 10h-12h")
 gh_top_hits_started = ref(false)
 gh_top_hits_completed = ref(false)
 gh_top_hits_closing = gh_once_m3u("playlist_vinhetas___top_hits___05___encerramento.m3u", "normal")
