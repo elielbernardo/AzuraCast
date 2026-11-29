@@ -29,7 +29,7 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
     private const string STATION_SHORT_NAME = 'gospelhits';
     private const string TOP_HITS_SHORT_NAME = 'top_hits';
     private const string OPENING_SHORT_NAME = 'abertura_top_hits';
-    private const string VHTS_SHORT_NAME = 'vhts__top_hits';
+    private const string VHTS_SHORT_NAME = 'vhts_top_hits';
 
     private const int REQUIRED_SONGS = 10;
     private const int REQUIRED_VHTS = 13;
@@ -164,9 +164,10 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
             );
         }
 
+        $topHitsStart = $nowUtc->subDays(self::CHART_WINDOW_DAYS);
         $ranking = $this->historyRepo->getMostPlayedMedia(
             $station,
-            $nowUtc->subDays(self::CHART_WINDOW_DAYS),
+            $topHitsStart,
             self::REQUIRED_SONGS
         );
 
@@ -204,7 +205,7 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
             $selection = $this->selectHighlight(
                 $station,
                 $programPlaylist,
-                $nowUtc->subDays(self::HIGHLIGHT_WINDOW_DAYS),
+                $topHitsStart,
                 array_map('intval', array_keys($usedMediaIds))
             );
 
