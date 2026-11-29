@@ -165,7 +165,7 @@ final class SongHistoryRepository extends AbstractStationBasedRepository
                 AND sh.timestamp_end IS NOT NULL
                 AND sh.timestamp_end >= :start
                 AND sh.is_visible = 1
-                AND (sh.listeners_start IS NOT NULL OR sh.listeners_end IS NOT NULL)
+                AND (COALESCE(sh.listeners_start, 0) > 0 OR COALESCE(sh.listeners_end, 0) > 0)
                 %s
                 GROUP BY sm.id
                 HAVING COUNT(sh.id) >= :minimumAudiencePlays
