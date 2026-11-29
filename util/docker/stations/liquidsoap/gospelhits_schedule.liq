@@ -24,7 +24,7 @@ gh_playlist_dir = "/var/azuracast/stations/gospelhits/playlists/"
 gh_once_counter = ref(0)
 
 # Cria uma instancia nova de playlist a cada chamada, com ID exclusivo.
-def gh_once_m3u(nome, ~modo="random") =
+def gh_once_m3u(nome, modo) =
   gh_once_counter := gh_once_counter() + 1
   gh_source(
     once(
