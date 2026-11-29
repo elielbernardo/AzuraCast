@@ -251,6 +251,7 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn("AVG(", history)
         self.assertIn("sh.listeners_start", history)
         self.assertIn("sh.listeners_end", history)
+        self.assertIn("COALESCE(sh.listeners_start, 0) > 0", history)
         self.assertIn("getMostPlayedMediaInPlaylist", history)
         self.assertIn("sh.timestamp_end >= :start", history)
 
