@@ -187,18 +187,31 @@ class GospelHitsScheduleContract(unittest.TestCase):
                 self.assertIn(announcement, items)
                 self.assertEqual(items.index(announcement), items.index(ad) + 1)
 
-    def test_top_hits_counts_down_and_returns_to_rotation_after_first_place(self):
-        callback = function_block(self.schedule, "gh_top_hits_callback")
-        self.assertIn("contador() >= 10", callback)
+    def test_top_hits_interleaves_nine_rank_calls_between_ten_countdown_songs(self):
+        callback = function_block(self.schedule, "gh_top_hits_after_track")
+        self.assertIn("gh_top_hits_counter() >= 19", callback)
         self.assertIn("gh_top_hits_completed := true", callback)
         self.assertIn("blank(duration=0.)", callback)
-        self.assertIn("gh_top_hits_calls", callback)
-        calls = assignment_block(self.schedule, "gh_top_hits_calls")
-        self.assertIn('mode="normal"', calls)
+        musical = assignment_block(self.schedule, "gh_top_hits_musical")
+        self.assertIn('playlist_top_hits.m3u', musical)
+        self.assertIn("gh_top_hits_after_track", musical)
         program = assignment_block(self.schedule, "gh_programa_top_hits")
         self.assertIn('playlist_abertura_top_hits.m3u', program)
-        self.assertIn('playlist_top_hits.m3u', assignment_block(self.schedule, "gh_top_hits_musical"))
-        self.assertIn('playlist_vhts__top_hits.m3u', self.schedule)
+        self.assertIn("gh_top_hits_musical", program)
+
+    def test_top_hits_updater_builds_nineteen_interleaved_entries(self):
+        task = (ROOT / "backend/src/Sync/Task/UpdateTopHitsPlaylistTask.php").read_text(encoding="utf-8")
+        self.assertIn("REQUIRED_SONGS = 10", task)
+        self.assertIn("REQUIRED_RANK_CALLS = 9", task)
+        self.assertIn("array_reverse($ranking)", task)
+        self.assertIn("$rankCallTracks = $rankCalls->media_items->toArray()", task)
+        self.assertIn("$orderedMedia[] = $rankCallTracks[$index]->media", task)
+        self.assertIn("'playlist_entries' => count($orderedMedia)", task)
+        self.assertIn("top_hits_ready", task)
+        history = (ROOT / "backend/src/Entity/Repository/SongHistoryRepository.php").read_text(encoding="utf-8")
+        self.assertIn("getMostPlayedMedia", history)
+        self.assertIn("sh.timestamp_end >= :start", history)
+        self.assertIn("p.is_jingle = 0", history)
 
     def test_top_hits_only_activates_saturday_at_ten_when_ready(self):
         body = assignment_block(self.schedule, "gh_grade_semanal")
