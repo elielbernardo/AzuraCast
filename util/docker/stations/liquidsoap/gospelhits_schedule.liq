@@ -387,7 +387,7 @@ gh_programa_gospel_club_sabado = sequence([gh_entrada_gospel_club_sabado, gh_gos
 
 # Top Hits: 13 pares de vinheta + musica (10 posicoes e 3 destaques).
 # A pausa comercial entra depois das seis musicas do ranking (#10 a #5).
-# A playlist gerada e finita: nao pode usar gh_once_m3u, que toca apenas uma faixa.
+# A playlist gerada e mantida em loop/watch para poder ser reutilizada semanalmente.
 gh_top_hits_counter = ref(0)
 gh_top_hits_time = time.predicate("6w and 10h-12h")
 gh_top_hits_started = ref(false)
@@ -395,9 +395,11 @@ gh_top_hits_completed = ref(false)
 
 def gh_top_hits_closing() =
   closing = gh_once_m3u("playlist_vinhetas___top_hits___05___encerramento.m3u", "normal")
-  closing.on_track(
+  closing.on_position(
+    position=0.0,
+    remaining=true,
     synchronous=true,
-    fun (metadata) ->
+    fun (position, metadata) ->
       gh_top_hits_completed := true
       log("GOSPEL HITS: encerramento do Top Hits executado")
   )
