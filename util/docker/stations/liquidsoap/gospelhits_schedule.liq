@@ -385,21 +385,9 @@ gh_programa_gospel_club = sequence([gh_entrada_gospel_club, gh_gospel_club])
 gh_programa_gospel_club_sabado = sequence([gh_entrada_gospel_club_sabado, gh_gospel_club])
 
 
-# Top Hits: contagem regressiva de 10 para 1, sem comerciais internos.
-# A abertura anuncia a #10. A playlist de pontes deve conter, em ordem,
-# as chamadas das posicoes #9 ate #1. As tres primeiras sao os destaques.
-gh_top_hits_calls = gh_source(
-  azuracast.utilities.drop_metadata(
-    playlist(
-      id="gh_top_hits_rank_calls",
-      mime_type="audio/x-mpegurl",
-      mode="normal",
-      reload_mode="watch",
-      gh_playlist_dir ^ "playlist_vhts__top_hits.m3u"
-    )
-  )
-)
-
+# Top Hits: a playlist gerada intercala 10 musicas e 9 chamadas de posicao.
+# A abertura anuncia a #10; as chamadas #9 a #1 ficam entre as musicas.
+# A #1 e a ultima faixa. Nao ha vinheta depois dela.
 gh_top_hits_counter = ref(0)
 gh_top_hits_time = time.predicate("6w and 10h")
 gh_top_hits_started = ref(false)
@@ -418,22 +406,20 @@ def gh_top_hits_ready() =
   end
 end
 
-def gh_top_hits_callback(contador, metadata) =
-  contador := contador() + 1
-  if contador() >= 10 then
+def gh_top_hits_after_track(metadata) =
+  gh_top_hits_counter := gh_top_hits_counter() + 1
+  if gh_top_hits_counter() >= 19 then
     gh_top_hits_completed := true
     log("GOSPEL HITS: Top Hits terminou apos a primeira colocada; retornando a rotacao geral")
-    blank(duration=0.)
-  else
-    gh_top_hits_calls
   end
+  blank(duration=0.)
 end
 
 gh_top_hits_musical = append(
   id="gh_top_hits_musical",
   merge=false,
   gh_once_m3u("playlist_top_hits.m3u", "normal"),
-  fun (metadata) -> gh_top_hits_callback(gh_top_hits_counter, metadata)
+  fun (metadata) -> gh_top_hits_after_track(metadata)
 )
 
 gh_programa_top_hits = sequence(
