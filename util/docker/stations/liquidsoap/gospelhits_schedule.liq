@@ -434,7 +434,7 @@ def gh_top_hits_after_track(metadata) =
       gh_top_hits_completed := true
       gh_top_hits_closing()
     else
-      source.blank()
+      source.fail()
     end
   end
 end
