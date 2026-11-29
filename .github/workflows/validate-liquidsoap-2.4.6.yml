@@ -105,3 +105,5 @@ jobs:
           target: final
           push: true
           tags: ghcr.io/elielbernardo/azuracast:gospelhits-test-${{ github.sha }}
+
+# The finite commercial-block branch is validated without publishing a test image.
