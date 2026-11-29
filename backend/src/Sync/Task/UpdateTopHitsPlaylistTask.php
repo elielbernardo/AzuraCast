@@ -33,6 +33,7 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
     private const string TOP_HITS_ANNOUNCEMENT_SHORT_NAME = 'aviso_-_top_hits';
     private const string TOP_HITS_BREAK_SHORT_NAME = 'break_top_hits';
     private const string TOP_HITS_RETURN_SHORT_NAME = 'volta_de_broco_top_hits';
+    private const string TOP_HITS_CLOSING_SHORT_NAME = 'encerramento_top_hits';
 
 
     private const int REQUIRED_SONGS = 10;
