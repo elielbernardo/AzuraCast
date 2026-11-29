@@ -76,26 +76,21 @@ def gh_bloco_comercial_finito(arquivo_break, arquivo_retorno) =
   end
 end
 
-# Callback nomeado para contar somente as faixas da playlist musical.
+# Conta somente as musicas. As cinco primeiras recebem ponte;
+# a sexta vai diretamente para o bloco comercial, sem ponte.
 def gh_append_callback(contador, id_fluxo, arquivo_ponte, arquivo_break, arquivo_retorno, metadata) =
   contador := contador() + 1
   if contador() >= 6 then
     contador := 0
-    log("GOSPEL HITS: bloco comercial apos seis musicas em " ^ id_fluxo)
-    sequence(
-      id="gh_ponte_mais_comercial_" ^ id_fluxo,
-      merge=true,
-      [
-        gh_once_m3u(arquivo_ponte, "random"),
-        gh_bloco_comercial_finito(arquivo_break, arquivo_retorno)
-      ]
-    )
+    log("GOSPEL HITS: bloco comercial direto apos a sexta musica em " ^ id_fluxo)
+    gh_bloco_comercial_finito(arquivo_break, arquivo_retorno)
   else
     gh_once_m3u(arquivo_ponte, "random")
   end
 end
 
-# Append acrescenta uma ponte por faixa musical. As pontes nao entram na contagem.
+# Append conta somente as musicas: as cinco primeiras recebem ponte;
+# a sexta segue diretamente para o bloco comercial, sem ponte.
 def gh_musica_com_ponte_e_comercial(id_fluxo, musica, arquivo_ponte, arquivo_break, arquivo_retorno) =
   contador = ref(0)
   append(
@@ -411,9 +406,8 @@ gh_grade_semanal = switch(
   ]
 )
 
-# Cada faixa da rotacao geral recebe uma ponte. merge=true transforma
-# musica + ponte em uma unica faixa logica, portanto a ponte nao consome
-# uma das seis posicoes musicais do contador comercial.
+# A rotacao geral usa a mesma regra dos programas: ponte apos as cinco
+# primeiras musicas; a sexta segue diretamente para o bloco comercial.
 gh_rotacao_geral = gh_musica_com_ponte_e_comercial(
   "gh_rotacao_geral",
   radio,
