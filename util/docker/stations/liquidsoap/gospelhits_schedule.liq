@@ -419,10 +419,11 @@ def gh_top_hits_ready() =
 end
 
 # The chart source contains 26 entries: 13 recorded VHTs and 13 songs.
+# Six VHT/song pairs occupy the first 12 entries; the break starts there.
 # This callback is a source callback and MUST always return a source.
 def gh_top_hits_after_track(metadata) =
   gh_top_hits_counter := gh_top_hits_counter() + 1
-  if gh_top_hits_counter() == 16 then
+  if gh_top_hits_counter() == 12 then
     log("GOSPEL HITS: Top Hits chegou a seis musicas do ranking; iniciando intervalo comercial")
     gh_bloco_comercial_finito(
       "playlist_break_top_hits.m3u",
