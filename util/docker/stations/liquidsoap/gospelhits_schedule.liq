@@ -19,207 +19,187 @@ def gh_source(s) =
   source({audio=gh_audio, metadata=gh_metadata, track_marks=gh_track_marks})
 end
 
+# Fontes auxiliares para sequencias finitas.
+gh_playlist_dir = "/var/azuracast/stations/gospelhits/playlists/"
+gh_once_counter = ref(0)
+
+# Cria uma instancia nova de playlist a cada chamada, com ID exclusivo.
+def gh_once_m3u(nome, ~modo="random") =
+  gh_once_counter := gh_once_counter() + 1
+  gh_source(
+    once(
+      playlist(
+        id="gh_once_" ^ string(gh_once_counter()),
+        mime_type="audio/x-mpegurl",
+        mode=modo,
+        reload_mode="watch",
+        gh_playlist_dir ^ nome
+      )
+    )
+  )
+end
+
+# Sequencia comercial finita: cada fonte fornece somente uma faixa.
+def gh_bloco_comercial_finito(arquivo_break, arquivo_retorno) =
+  if arquivo_break == "" then
+    sequence(
+      id="gh_comercial_finito_geral",
+      merge=true,
+      [
+        gh_once_m3u("playlist_compartilhado___comerciais___saida_de_bloco.m3u", "normal"),
+        gh_once_m3u("playlist_compartilhado___comerciais___anuncios.m3u", "random"),
+        gh_once_m3u("playlist_compartilhado___comerciais___vhts_entre_comerciais.m3u", "random"),
+        gh_once_m3u("playlist_compartilhado___comerciais___anuncios.m3u", "random"),
+        gh_once_m3u("playlist_compartilhado___comerciais___vhts_entre_comerciais.m3u", "random"),
+        gh_once_m3u("playlist_compartilhado___comerciais___anuncios.m3u", "random"),
+        gh_once_m3u("playlist_compartilhado___comerciais___volta_de_bloco.m3u", "normal")
+      ]
+    )
+  else
+    sequence(
+      id="gh_comercial_finito_programa",
+      merge=true,
+      [
+        gh_once_m3u(arquivo_break, "normal"),
+        gh_once_m3u("playlist_compartilhado___comerciais___saida_de_bloco.m3u", "normal"),
+        gh_once_m3u("playlist_compartilhado___comerciais___anuncios.m3u", "random"),
+        gh_once_m3u("playlist_compartilhado___comerciais___vhts_entre_comerciais.m3u", "random"),
+        gh_once_m3u("playlist_compartilhado___comerciais___anuncios.m3u", "random"),
+        gh_once_m3u("playlist_compartilhado___comerciais___vhts_entre_comerciais.m3u", "random"),
+        gh_once_m3u("playlist_compartilhado___comerciais___anuncios.m3u", "random"),
+        gh_once_m3u("playlist_compartilhado___comerciais___volta_de_bloco.m3u", "normal"),
+        gh_once_m3u(arquivo_retorno, "normal")
+      ]
+    )
+  end
+end
+
+# Callback nomeado para contar somente as faixas da playlist musical.
+def gh_append_callback(contador, id_fluxo, arquivo_ponte, arquivo_break, arquivo_retorno, metadata) =
+  contador := contador() + 1
+  if contador() >= 6 then
+    contador := 0
+    log("GOSPEL HITS: bloco comercial apos seis musicas em " ^ id_fluxo)
+    sequence(
+      id="gh_ponte_mais_comercial_" ^ id_fluxo,
+      merge=true,
+      [
+        gh_once_m3u(arquivo_ponte, "random"),
+        gh_bloco_comercial_finito(arquivo_break, arquivo_retorno)
+      ]
+    )
+  else
+    gh_once_m3u(arquivo_ponte, "random")
+  end
+end
+
+# Append acrescenta uma ponte por faixa musical. As pontes nao entram na contagem.
+def gh_musica_com_ponte_e_comercial(id_fluxo, musica, arquivo_ponte, arquivo_break, arquivo_retorno) =
+  contador = ref(0)
+  append(
+    id=id_fluxo,
+    merge=false,
+    gh_source(musica),
+    fun (metadata) ->
+      gh_append_callback(contador, id_fluxo, arquivo_ponte, arquivo_break, arquivo_retorno, metadata)
+    end
+  )
+end
+
+# A Super Sequencia recebe uma ponte apos cada musica e nunca recebe comerciais internos.
+def gh_musica_com_ponte_sem_comercial(id_fluxo, musica, arquivo_ponte) =
+  append(
+    id=id_fluxo,
+    merge=false,
+    gh_source(musica),
+    fun (metadata) -> gh_once_m3u(arquivo_ponte, "random") end
+  )
+end
+
 # Um bloco comercial completo. rotate.merge percorre as fontes na ordem
 # declarada, consumindo uma faixa de cada fonte por ciclo e mesclando-as
 # em uma unica faixa logica. As tres posicoes de anuncios sao intencionais.
-gh_bloco_comercial = rotate.merge(
-  id="gh_bloco_comercial",
-  [
-    playlist_compartilhado___comerciais___saida_de_bloco,
-    playlist_compartilhado___comerciais___anuncios,
-    playlist_compartilhado___comerciais___vhts_entre_comerciais,
-    playlist_compartilhado___comerciais___anuncios,
-    playlist_compartilhado___comerciais___vhts_entre_comerciais,
-    playlist_compartilhado___comerciais___anuncios,
-    playlist_compartilhado___comerciais___volta_de_bloco
-  ]
-)
-
 # A cada seis faixas musicais (cada uma agrupada com sua ponte), executa
 # um bloco comercial. Cada programa regular tem contador proprio; a Super
 # Sequencia e deliberadamente excluida desta rotacao.
 # Bloco comercial exclusivo deste programa: BREAK antes dos anuncios
 # e RETORNO depois da vinheta compartilhada de volta.
-gh_bloco_comercial_classic_hits = rotate.merge(
-  id="gh_bloco_comercial_classic_hits",
-  [
-    playlist_vinhetas___classic_hits___03___break,
-    playlist_compartilhado___comerciais___saida_de_bloco,
-    playlist_compartilhado___comerciais___anuncios,
-    playlist_compartilhado___comerciais___vhts_entre_comerciais,
-    playlist_compartilhado___comerciais___anuncios,
-    playlist_compartilhado___comerciais___vhts_entre_comerciais,
-    playlist_compartilhado___comerciais___anuncios,
-    playlist_compartilhado___comerciais___volta_de_bloco,
-    playlist_vinhetas___classic_hits___04___retorno
-  ]
-)
-
-gh_classic_hits = rotate(
-  id="gh_rotacao_classic_hits",
-  weights=[6, 1],
-  [gh_source(playlist_classic_hits), gh_bloco_comercial_classic_hits]
+gh_classic_hits = gh_musica_com_ponte_e_comercial(
+  "gh_classic_hits",
+  playlist_classic_hits,
+  "playlist_vhts__classic_hits.m3u",
+  "playlist_vinhetas___classic_hits___03___break.m3u",
+  "playlist_vinhetas___classic_hits___04___retorno.m3u"
 )
 
 # Bloco comercial exclusivo deste programa: BREAK antes dos anuncios
 # e RETORNO depois da vinheta compartilhada de volta.
-gh_bloco_comercial_gospel_beats = rotate.merge(
-  id="gh_bloco_comercial_gospel_beats",
-  [
-    playlist_vinhetas___gospel_beats___03___break,
-    playlist_compartilhado___comerciais___saida_de_bloco,
-    playlist_compartilhado___comerciais___anuncios,
-    playlist_compartilhado___comerciais___vhts_entre_comerciais,
-    playlist_compartilhado___comerciais___anuncios,
-    playlist_compartilhado___comerciais___vhts_entre_comerciais,
-    playlist_compartilhado___comerciais___anuncios,
-    playlist_compartilhado___comerciais___volta_de_bloco,
-    playlist_vinhetas___gospel_beats___04___retorno
-  ]
-)
-
-gh_gospel_beats = rotate(
-  id="gh_rotacao_gospel_beats",
-  weights=[6, 1],
-  [gh_source(playlist_gospel_beats), gh_bloco_comercial_gospel_beats]
+gh_gospel_beats = gh_musica_com_ponte_e_comercial(
+  "gh_gospel_beats",
+  playlist_gospel_beats,
+  "playlist_vhts__gospel_beats.m3u",
+  "playlist_vinhetas___gospel_beats___03___break.m3u",
+  "playlist_vinhetas___gospel_beats___04___retorno.m3u"
 )
 
 # Bloco comercial exclusivo deste programa: BREAK antes dos anuncios
 # e RETORNO depois da vinheta compartilhada de volta.
-gh_bloco_comercial_conexao_hits = rotate.merge(
-  id="gh_bloco_comercial_conexao_hits",
-  [
-    playlist_vinhetas___conexao_hits___03___break,
-    playlist_compartilhado___comerciais___saida_de_bloco,
-    playlist_compartilhado___comerciais___anuncios,
-    playlist_compartilhado___comerciais___vhts_entre_comerciais,
-    playlist_compartilhado___comerciais___anuncios,
-    playlist_compartilhado___comerciais___vhts_entre_comerciais,
-    playlist_compartilhado___comerciais___anuncios,
-    playlist_compartilhado___comerciais___volta_de_bloco,
-    playlist_vinhetas___conexao_hits___04___retorno
-  ]
-)
-
-gh_conexao_hits = rotate(
-  id="gh_rotacao_conexao_hits",
-  weights=[6, 1],
-  [gh_source(playlist_conexao_hits), gh_bloco_comercial_conexao_hits]
+gh_conexao_hits = gh_musica_com_ponte_e_comercial(
+  "gh_conexao_hits",
+  playlist_conexao_hits,
+  "playlist_vhts__conexao_hits.m3u",
+  "playlist_vinhetas___conexao_hits___03___break.m3u",
+  "playlist_vinhetas___conexao_hits___04___retorno.m3u"
 )
 
 # Bloco comercial exclusivo deste programa: BREAK antes dos anuncios
 # e RETORNO depois da vinheta compartilhada de volta.
-gh_bloco_comercial_hits_brasil = rotate.merge(
-  id="gh_bloco_comercial_hits_brasil",
-  [
-    playlist_vinhetas___hits_brasil___03___break,
-    playlist_compartilhado___comerciais___saida_de_bloco,
-    playlist_compartilhado___comerciais___anuncios,
-    playlist_compartilhado___comerciais___vhts_entre_comerciais,
-    playlist_compartilhado___comerciais___anuncios,
-    playlist_compartilhado___comerciais___vhts_entre_comerciais,
-    playlist_compartilhado___comerciais___anuncios,
-    playlist_compartilhado___comerciais___volta_de_bloco,
-    playlist_vinhetas___hits_brasil___04___retorno
-  ]
-)
-
-gh_hits_brasil = rotate(
-  id="gh_rotacao_hits_brasil",
-  weights=[6, 1],
-  [gh_source(playlist_hits_brasil), gh_bloco_comercial_hits_brasil]
+gh_hits_brasil = gh_musica_com_ponte_e_comercial(
+  "gh_hits_brasil",
+  playlist_hits_brasil,
+  "playlist_vhts__hits_brasil.m3u",
+  "playlist_vinhetas___hits_brasil___03___break.m3u",
+  "playlist_vinhetas___hits_brasil___04___retorno.m3u"
 )
 
 # Bloco comercial exclusivo deste programa: BREAK antes dos anuncios
 # e RETORNO depois da vinheta compartilhada de volta.
-gh_bloco_comercial_gospel_rock = rotate.merge(
-  id="gh_bloco_comercial_gospel_rock",
-  [
-    playlist_vinhetas___gospel_rock___03___break,
-    playlist_compartilhado___comerciais___saida_de_bloco,
-    playlist_compartilhado___comerciais___anuncios,
-    playlist_compartilhado___comerciais___vhts_entre_comerciais,
-    playlist_compartilhado___comerciais___anuncios,
-    playlist_compartilhado___comerciais___vhts_entre_comerciais,
-    playlist_compartilhado___comerciais___anuncios,
-    playlist_compartilhado___comerciais___volta_de_bloco,
-    playlist_vinhetas___gospel_rock___04___retorno
-  ]
-)
-
-gh_gospel_rock = rotate(
-  id="gh_rotacao_gospel_rock",
-  weights=[6, 1],
-  [gh_source(playlist_gospel_rock), gh_bloco_comercial_gospel_rock]
+gh_gospel_rock = gh_musica_com_ponte_e_comercial(
+  "gh_gospel_rock",
+  playlist_gospel_rock,
+  "playlist_vhts__gospel_rock.m3u",
+  "playlist_vinhetas___gospel_rock___03___break.m3u",
+  "playlist_vinhetas___gospel_rock___04___retorno.m3u"
 )
 
 # Bloco comercial exclusivo deste programa: BREAK antes dos anuncios
 # e RETORNO depois da vinheta compartilhada de volta.
-gh_bloco_comercial_pop_hits = rotate.merge(
-  id="gh_bloco_comercial_pop_hits",
-  [
-    playlist_vinhetas___pop_hits___03___break,
-    playlist_compartilhado___comerciais___saida_de_bloco,
-    playlist_compartilhado___comerciais___anuncios,
-    playlist_compartilhado___comerciais___vhts_entre_comerciais,
-    playlist_compartilhado___comerciais___anuncios,
-    playlist_compartilhado___comerciais___vhts_entre_comerciais,
-    playlist_compartilhado___comerciais___anuncios,
-    playlist_compartilhado___comerciais___volta_de_bloco,
-    playlist_vinhetas___pop_hits___04___retorno
-  ]
-)
-
-gh_pop_hits = rotate(
-  id="gh_rotacao_pop_hits",
-  weights=[6, 1],
-  [gh_source(playlist_pop_hits), gh_bloco_comercial_pop_hits]
+gh_pop_hits = gh_musica_com_ponte_e_comercial(
+  "gh_pop_hits",
+  playlist_pop_hits,
+  "playlist_vhts__pop_hits.m3u",
+  "playlist_vinhetas___pop_hits___03___break.m3u",
+  "playlist_vinhetas___pop_hits___04___retorno.m3u"
 )
 
 # Bloco comercial exclusivo deste programa: BREAK antes dos anuncios
 # e RETORNO depois da vinheta compartilhada de volta.
-gh_bloco_comercial_ultimo_volume = rotate.merge(
-  id="gh_bloco_comercial_ultimo_volume",
-  [
-    playlist_vinhetas___ultimo_volume___03___break,
-    playlist_compartilhado___comerciais___saida_de_bloco,
-    playlist_compartilhado___comerciais___anuncios,
-    playlist_compartilhado___comerciais___vhts_entre_comerciais,
-    playlist_compartilhado___comerciais___anuncios,
-    playlist_compartilhado___comerciais___vhts_entre_comerciais,
-    playlist_compartilhado___comerciais___anuncios,
-    playlist_compartilhado___comerciais___volta_de_bloco,
-    playlist_vinhetas___ultimo_volume___04___retorno
-  ]
-)
-
-gh_ultimo_volume = rotate(
-  id="gh_rotacao_ultimo_volume",
-  weights=[6, 1],
-  [gh_source(playlist_ultimo_volume), gh_bloco_comercial_ultimo_volume]
+gh_ultimo_volume = gh_musica_com_ponte_e_comercial(
+  "gh_ultimo_volume",
+  playlist_ultimo_volume,
+  "playlist_vhts__ultimo_volume.m3u",
+  "playlist_vinhetas___ultimo_volume___03___break.m3u",
+  "playlist_vinhetas___ultimo_volume___04___retorno.m3u"
 )
 
 # Bloco comercial exclusivo deste programa: BREAK antes dos anuncios
 # e RETORNO depois da vinheta compartilhada de volta.
-gh_bloco_comercial_gospel_club = rotate.merge(
-  id="gh_bloco_comercial_gospel_club",
-  [
-    playlist_vinhetas___gospel_club___03___break,
-    playlist_compartilhado___comerciais___saida_de_bloco,
-    playlist_compartilhado___comerciais___anuncios,
-    playlist_compartilhado___comerciais___vhts_entre_comerciais,
-    playlist_compartilhado___comerciais___anuncios,
-    playlist_compartilhado___comerciais___vhts_entre_comerciais,
-    playlist_compartilhado___comerciais___anuncios,
-    playlist_compartilhado___comerciais___volta_de_bloco,
-    playlist_vinhetas___gospel_club___04___retorno
-  ]
-)
-
-gh_gospel_club = rotate(
-  id="gh_rotacao_gospel_club",
-  weights=[6, 1],
-  [gh_source(playlist_gospel_club), gh_bloco_comercial_gospel_club]
+gh_gospel_club = gh_musica_com_ponte_e_comercial(
+  "gh_gospel_club",
+  playlist_gospel_club,
+  "playlist_vhts__gospel_club.m3u",
+  "playlist_vinhetas___gospel_club___03___break.m3u",
+  "playlist_vinhetas___gospel_club___04___retorno.m3u"
 )
 
 # Blocos de entrada: o horario da grade e o horario previsto.
@@ -398,7 +378,12 @@ gh_entrada_gospel_club_sabado = sequence(
   ]
 )
 
-gh_programa_super_sequencia = sequence([gh_entrada_super_sequencia, gh_source(playlist_super_sequencia)])
+gh_super_sequencia_musical = gh_musica_com_ponte_sem_comercial(
+  "gh_super_sequencia",
+  playlist_super_sequencia,
+  "playlist_vhts__super_sequencia.m3u"
+)
+gh_programa_super_sequencia = sequence([gh_entrada_super_sequencia, gh_super_sequencia_musical])
 gh_programa_classic_hits = sequence([gh_entrada_classic_hits, gh_classic_hits])
 gh_programa_gospel_beats = sequence([gh_entrada_gospel_beats, gh_gospel_beats])
 gh_programa_conexao_hits = sequence([gh_entrada_conexao_hits, gh_conexao_hits])
@@ -434,18 +419,12 @@ gh_grade_semanal = switch(
 # Cada faixa da rotacao geral recebe uma ponte. merge=true transforma
 # musica + ponte em uma unica faixa logica, portanto a ponte nao consome
 # uma das seis posicoes musicais do contador comercial.
-gh_musica_com_ponte = rotate.merge(
-  id="gh_musica_com_ponte",
-  [
-    radio,
-    playlist_vinhetas_pontes_28rotacao_geral29
-  ]
-)
-
-gh_rotacao_geral = rotate(
-  id="gh_rotacao_geral",
-  weights=[6, 1],
-  [gh_musica_com_ponte, gh_bloco_comercial]
+gh_rotacao_geral = gh_musica_com_ponte_e_comercial(
+  "gh_rotacao_geral",
+  radio,
+  "playlist_vinhetas_pontes_28rotacao_geral29.m3u",
+  "",
+  ""
 )
 
 # Encerramento dos programas que terminam a grade diaria.
