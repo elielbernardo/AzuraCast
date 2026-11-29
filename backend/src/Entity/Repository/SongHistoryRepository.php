@@ -69,7 +69,7 @@ final class SongHistoryRepository extends AbstractStationBasedRepository
     ): array {
         $rows = $this->em->createQuery(
             <<<'DQL'
-                SELECT IDENTITY(sh.media) AS media_id, COUNT(sh.id) AS play_count,
+                SELECT sm.id AS media_id, COUNT(sh.id) AS play_count,
                     MAX(sh.timestamp_end) AS last_played
                 FROM App\Entity\SongHistory sh
                 JOIN sh.media sm
@@ -86,7 +86,7 @@ final class SongHistoryRepository extends AbstractStationBasedRepository
                 AND LOWER(p.name) NOT LIKE :breakPlaylist
                 AND LOWER(p.name) NOT LIKE :returnPlaylist
                 AND LOWER(p.name) NOT LIKE :topHits
-                GROUP BY IDENTITY(sh.media)
+                GROUP BY sm.id
                 ORDER BY play_count DESC, last_played DESC, media_id ASC
             DQL
         )->setParameter('station', $station)
