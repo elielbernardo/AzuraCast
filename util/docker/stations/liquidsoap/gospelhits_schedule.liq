@@ -412,7 +412,7 @@ def gh_top_hits_after_track(metadata) =
     gh_top_hits_completed := true
     log("GOSPEL HITS: Top Hits terminou apos a primeira colocada; retornando a rotacao geral")
   end
-  blank(duration=0.)
+  source.fail()
 end
 
 gh_top_hits_musical = append(
