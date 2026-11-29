@@ -125,27 +125,35 @@ final class SongHistoryRepository extends AbstractStationBasedRepository
 
 
     /**
-     * Return media from one program playlist ranked by average audience during playback.
+     * Return media belonging to a program playlist, ranked by listener counts during
+     * the actual local-time windows in which that program airs.
      *
-     * Only completed plays with at least one listener sample are considered. Requiring
-     * multiple sampled plays avoids choosing a highlight from a single unusual execution.
+     * SongHistory may not contain a playlist relation for tracks played by a custom
+     * Liquidsoap source, so membership is resolved through StationPlaylistMedia and
+     * the play timestamp is constrained to the supplied program windows.
      *
+     * @param array<array{start: DateTimeImmutable, end: DateTimeImmutable}> $playWindows
      * @param int[] $excludeMediaIds Media IDs already used by the weekly chart or another highlight.
      * @return StationMedia[]
      */
     public function getMostListenedMediaInPlaylist(
         Station $station,
         StationPlaylist $playlist,
-        DateTimeImmutable $start,
+        array $playWindows,
         array $excludeMediaIds = [],
         int $minimumAudiencePlays = 3,
         int $limit = 10
     ): array {
+        if ($playWindows === []) {
+            return [];
+        }
+
+        $windowConditions = $this->buildPlayWindowConditions($playWindows);
         $excludeClause = ($excludeMediaIds !== [])
             ? 'AND sm.id NOT IN (:excludedMediaIds)'
             : '';
 
-        $rows = $this->em->createQuery(sprintf(
+        $query = $this->em->createQuery(sprintf(
             <<<'DQL'
                 SELECT sm.id AS media_id,
                     AVG(
@@ -156,74 +164,33 @@ final class SongHistoryRepository extends AbstractStationBasedRepository
                     ) AS average_listeners,
                     COUNT(sh.id) AS play_count,
                     MAX(sh.timestamp_end) AS last_played
-                FROM App\Entity\SongHistory sh
+                FROM App\\Entity\\SongHistory sh
                 JOIN sh.media sm
-                JOIN sh.playlist p
                 WHERE sh.station = :station
-                AND sh.playlist = :playlist
-                AND p.is_jingle = 0
                 AND sh.timestamp_end IS NOT NULL
-                AND sh.timestamp_end >= :start
                 AND sh.is_visible = 1
                 AND (COALESCE(sh.listeners_start, 0) > 0 OR COALESCE(sh.listeners_end, 0) > 0)
+                AND EXISTS (
+                    SELECT spm.id
+                    FROM App\\Entity\\StationPlaylistMedia spm
+                    WHERE spm.media = sm
+                    AND spm.playlist = :playlist
+                )
+                AND %s
                 %s
                 GROUP BY sm.id
                 HAVING COUNT(sh.id) >= :minimumAudiencePlays
                 ORDER BY average_listeners DESC, play_count DESC, last_played DESC, media_id ASC
             DQL,
+            $windowConditions['clause'],
             $excludeClause
         ))->setParameter('station', $station)
             ->setParameter('playlist', $playlist)
-            ->setParameter('start', $start)
             ->setParameter('minimumAudiencePlays', max(1, $minimumAudiencePlays));
 
-        if ($excludeMediaIds !== []) {
-            $rows->setParameter('excludedMediaIds', $excludeMediaIds);
+        foreach ($windowConditions['parameters'] as $name => $value) {
+            $query->setParameter($name, $value);
         }
-
-        $resultRows = $rows->setMaxResults(max(1, $limit))->getArrayResult();
-
-        return $this->hydrateMediaRows($resultRows);
-    }
-
-    /**
-     * Fallback ranking for a program when there are not enough listener samples.
-     *
-     * @param int[] $excludeMediaIds Media IDs already used by the weekly chart or another highlight.
-     * @return StationMedia[]
-     */
-    public function getMostPlayedMediaInPlaylist(
-        Station $station,
-        StationPlaylist $playlist,
-        DateTimeImmutable $start,
-        array $excludeMediaIds = [],
-        int $limit = 10
-    ): array {
-        $excludeClause = ($excludeMediaIds !== [])
-            ? 'AND sm.id NOT IN (:excludedMediaIds)'
-            : '';
-
-        $query = $this->em->createQuery(sprintf(
-            <<<'DQL'
-                SELECT sm.id AS media_id, COUNT(sh.id) AS play_count,
-                    MAX(sh.timestamp_end) AS last_played
-                FROM App\Entity\SongHistory sh
-                JOIN sh.media sm
-                JOIN sh.playlist p
-                WHERE sh.station = :station
-                AND sh.playlist = :playlist
-                AND p.is_jingle = 0
-                AND sh.timestamp_end IS NOT NULL
-                AND sh.timestamp_end >= :start
-                AND sh.is_visible = 1
-                %s
-                GROUP BY sm.id
-                ORDER BY play_count DESC, last_played DESC, media_id ASC
-            DQL,
-            $excludeClause
-        ))->setParameter('station', $station)
-            ->setParameter('playlist', $playlist)
-            ->setParameter('start', $start);
 
         if ($excludeMediaIds !== []) {
             $query->setParameter('excludedMediaIds', $excludeMediaIds);
@@ -232,6 +199,95 @@ final class SongHistoryRepository extends AbstractStationBasedRepository
         return $this->hydrateMediaRows(
             $query->setMaxResults(max(1, $limit))->getArrayResult()
         );
+    }
+
+    /**
+     * Fallback ranking by play count within the program's actual local-time windows.
+     *
+     * @param array<array{start: DateTimeImmutable, end: DateTimeImmutable}> $playWindows
+     * @param int[] $excludeMediaIds Media IDs already used by the weekly chart or another highlight.
+     * @return StationMedia[]
+     */
+    public function getMostPlayedMediaInPlaylist(
+        Station $station,
+        StationPlaylist $playlist,
+        array $playWindows,
+        array $excludeMediaIds = [],
+        int $limit = 10
+    ): array {
+        if ($playWindows === []) {
+            return [];
+        }
+
+        $windowConditions = $this->buildPlayWindowConditions($playWindows);
+        $excludeClause = ($excludeMediaIds !== [])
+            ? 'AND sm.id NOT IN (:excludedMediaIds)'
+            : '';
+
+        $query = $this->em->createQuery(sprintf(
+            <<<'DQL'
+                SELECT sm.id AS media_id, COUNT(sh.id) AS play_count,
+                    MAX(sh.timestamp_end) AS last_played
+                FROM App\\Entity\\SongHistory sh
+                JOIN sh.media sm
+                WHERE sh.station = :station
+                AND sh.timestamp_end IS NOT NULL
+                AND sh.is_visible = 1
+                AND EXISTS (
+                    SELECT spm.id
+                    FROM App\\Entity\\StationPlaylistMedia spm
+                    WHERE spm.media = sm
+                    AND spm.playlist = :playlist
+                )
+                AND %s
+                %s
+                GROUP BY sm.id
+                ORDER BY play_count DESC, last_played DESC, media_id ASC
+            DQL,
+            $windowConditions['clause'],
+            $excludeClause
+        ))->setParameter('station', $station)
+            ->setParameter('playlist', $playlist);
+
+        foreach ($windowConditions['parameters'] as $name => $value) {
+            $query->setParameter($name, $value);
+        }
+
+        if ($excludeMediaIds !== []) {
+            $query->setParameter('excludedMediaIds', $excludeMediaIds);
+        }
+
+        return $this->hydrateMediaRows(
+            $query->setMaxResults(max(1, $limit))->getArrayResult()
+        );
+    }
+
+    /**
+     * @param array<array{start: DateTimeImmutable, end: DateTimeImmutable}> $playWindows
+     * @return array{clause: string, parameters: array<string, DateTimeImmutable>}
+     */
+    private function buildPlayWindowConditions(array $playWindows): array
+    {
+        $conditions = [];
+        $parameters = [];
+
+        foreach ($playWindows as $index => $window) {
+            $startName = 'playWindowStart' . $index;
+            $endName = 'playWindowEnd' . $index;
+
+            $conditions[] = sprintf(
+                '(sh.timestamp_start >= :%s AND sh.timestamp_start < :%s)',
+                $startName,
+                $endName
+            );
+            $parameters[$startName] = $window['start'];
+            $parameters[$endName] = $window['end'];
+        }
+
+        return [
+            'clause' => '(' . implode(' OR ', $conditions) . ')',
+            'parameters' => $parameters,
+        ];
     }
 
     /**
