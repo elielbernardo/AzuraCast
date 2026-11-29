@@ -36,6 +36,7 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
 
 
     private const int REQUIRED_SONGS = 10;
+    private const int REQUIRED_VHTS = 13;
     private const int CHART_WINDOW_DAYS = 7;
     private const int MIN_AUDIENCE_PLAYS = 3;
 
@@ -116,6 +117,7 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
             || !$this->isSongsPlaylist($opening)
             || !$this->isSongsPlaylist($vhtsPlaylist)
             || $opening->media_items->count() < 1
+            || $vhtsPlaylist->media_items->count() < self::REQUIRED_VHTS
         ) {
             $this->logger->warning(
                 'Top Hits was not activated: the chart, opening, or VHTs playlist is not ready.',
@@ -155,12 +157,14 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
         }
 
         $vhtTracks = [];
-        $missingVhts = [];
         foreach (self::RANK_VHTS as $key => $expectedName) {
             $media = $this->findMediaByName($vhtsPlaylist, $expectedName);
             if (!$media instanceof StationMedia) {
-                $missingVhts[] = $expectedName;
-                continue;
+                $this->logger->warning(
+                    'Top Hits was not activated: a required ranking VHT is missing.',
+                    ['station' => $station->short_name, 'missing_vht' => $expectedName]
+                );
+                return;
             }
 
             $vhtTracks[$key] = $media;
@@ -169,18 +173,14 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
         foreach (self::HIGHLIGHT_VHTS as $key => $expectedName) {
             $media = $this->findMediaByName($vhtsPlaylist, $expectedName);
             if (!$media instanceof StationMedia) {
-                $missingVhts[] = $expectedName;
-                continue;
+                $this->logger->warning(
+                    'Top Hits was not activated: a required program-highlight VHT is missing.',
+                    ['station' => $station->short_name, 'missing_vht' => $expectedName]
+                );
+                return;
             }
 
             $vhtTracks['destaque_' . $key] = $media;
-        }
-
-        if ($missingVhts !== []) {
-            $this->logger->warning(
-                'Top Hits will not use missing VHTs; matching chart positions and highlights will be omitted.',
-                ['station' => $station->short_name, 'missing_vhts' => $missingVhts]
-            );
         }
 
         $topHitsStart = $nowUtc->subDays(self::CHART_WINDOW_DAYS);
@@ -262,22 +262,9 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
         ];
 
         $orderedMedia = [];
-        $omittedVhts = [];
         foreach ($orderedPairs as [$vhtName, $song]) {
-            if (isset($vhtTracks[$vhtName])) {
-                $orderedMedia[] = $vhtTracks[$vhtName];
-            } else {
-                $omittedVhts[] = $vhtName;
-            }
-
+            $orderedMedia[] = $vhtTracks[$vhtName];
             $orderedMedia[] = $song;
-        }
-
-        if ($orderedMedia === []) {
-            $this->logger->warning('Top Hits was not activated: no valid ranking entries were generated.', [
-                'station' => $station->short_name,
-            ]);
-            return;
         }
 
         $this->em->wrapInTransaction(function () use ($topHits, $orderedMedia): void {
@@ -307,7 +294,6 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
                 'chart_songs' => count($ranking),
                 'highlight_songs' => count($highlights),
                 'playlist_entries' => count($orderedMedia),
-                'omitted_vhts' => $omittedVhts,
                 'highlight_selection' => [
                     'classic_hits' => [
                         'media_id' => $highlights['classic_hits']['media']->id,
