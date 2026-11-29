@@ -195,20 +195,21 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn("source.fail()", callback)
         self.assertNotIn("source.blank()", callback)
         self.assertNotIn("\n      null\n", callback)
-        self.assertIn('playlist_vinhetas___top_hits___03___break.m3u', callback)
-        self.assertIn('playlist_vinhetas___top_hits___04___retorno.m3u', callback)
+        self.assertIn('playlist_break_top_hits.m3u', callback)
+        self.assertIn('playlist_volta_de_broco_top_hits.m3u', callback)
         self.assertIn('gh_top_hits_closing', callback)
         self.assertIn('closing.on_position', self.schedule)
         self.assertIn('remaining=true', self.schedule)
         self.assertIn('position=0.0', self.schedule)
         self.assertIn('gh_top_hits_completed := true', self.schedule)
-        self.assertIn('playlist_vinhetas___top_hits___05___encerramento.m3u', self.schedule)
+        self.assertIn('playlist_encerramento_top_hits.m3u', self.schedule)
 
         musical = assignment_block(self.schedule, "gh_top_hits_musical")
         self.assertIn("loop=true", musical)
         self.assertIn('reload_mode="watch"', musical)
         self.assertIn('gh_playlist_dir ^ "playlist_top_hits.m3u"', musical)
         self.assertIn("gh_top_hits_after_track", musical)
+        self.assertIn("loop=false", musical)
         self.assertNotIn('gh_once_m3u("playlist_top_hits.m3u"', musical)
 
         program = assignment_block(self.schedule, "gh_programa_top_hits")
@@ -216,13 +217,13 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn("gh_top_hits_musical", program)
         entry = assignment_block(self.schedule, "gh_entrada_top_hits")
         self.assertIn('playlist_abertura_top_hits.m3u', entry)
-        self.assertIn('playlist_vinhetas___top_hits___02___avisos.m3u', entry)
+        self.assertIn('playlist_aviso___top_hits.m3u', entry)
 
     def test_top_hits_entry_announcement_follows_first_commercial_spot(self):
         entry = assignment_block(self.schedule, "gh_entrada_top_hits")
         items = re.findall(r"playlist_[A-Za-z0-9_]+", entry)
         ad = "playlist_compartilhado___comerciais___anuncios"
-        announcement = "playlist_vinhetas___top_hits___02___avisos"
+        announcement = "playlist_aviso___top_hits"
         self.assertEqual(items.count(ad), 3)
         self.assertEqual(items.index(announcement), items.index(ad) + 1)
 
