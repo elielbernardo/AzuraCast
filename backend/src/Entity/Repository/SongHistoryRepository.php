@@ -81,7 +81,12 @@ final class SongHistoryRepository extends AbstractStationBasedRepository
                 AND p.is_jingle = 0
                 AND LOWER(p.name) NOT LIKE :commercial
                 AND LOWER(p.name) NOT LIKE :announcement
+                AND LOWER(p.name) NOT LIKE :notice
                 AND LOWER(p.name) NOT LIKE :jingle
+                AND LOWER(p.name) NOT LIKE :bridge
+                AND LOWER(p.name) NOT LIKE :institutional
+                AND LOWER(p.name) NOT LIKE :spot
+                AND LOWER(p.name) NOT LIKE :vht
                 AND LOWER(p.name) NOT LIKE :opening
                 AND LOWER(p.name) NOT LIKE :breakPlaylist
                 AND LOWER(p.name) NOT LIKE :returnPlaylist
@@ -93,7 +98,12 @@ final class SongHistoryRepository extends AbstractStationBasedRepository
             ->setParameter('start', $start)
             ->setParameter('commercial', '%comercial%')
             ->setParameter('announcement', '%anuncio%')
+            ->setParameter('notice', '%aviso%')
             ->setParameter('jingle', '%vinheta%')
+            ->setParameter('bridge', '%ponte%')
+            ->setParameter('institutional', '%institucional%')
+            ->setParameter('spot', '%spot%')
+            ->setParameter('vht', '%vht%')
             ->setParameter('opening', '%abertura%')
             ->setParameter('breakPlaylist', '%break%')
             ->setParameter('returnPlaylist', '%retorno%')
