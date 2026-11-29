@@ -62,7 +62,7 @@ jobs:
             --volume "$GITHUB_WORKSPACE/backend/src/Entity/Repository/SongHistoryRepository.php:/tmp/SongHistoryRepository.php:ro" \
             --volume "$GITHUB_WORKSPACE/backend/src/Sync/Task/UpdateTopHitsPlaylistTask.php:/tmp/UpdateTopHitsPlaylistTask.php:ro" \
             --entrypoint sh \
-            azuracast-liquidsoap-test:\${GITHUB_SHA} \
+            azuracast-liquidsoap-test:${GITHUB_SHA} \
             -ec 'php -l /tmp/SongHistoryRepository.php && php -l /tmp/UpdateTopHitsPlaylistTask.php'
 
       - name: Type-check isolated Gospel Hits weekly schedule
