@@ -190,6 +190,7 @@ class GospelHitsScheduleContract(unittest.TestCase):
     def test_top_hits_counts_down_and_returns_to_rotation_after_first_place(self):
         callback = function_block(self.schedule, "gh_top_hits_callback")
         self.assertIn("contador() >= 10", callback)
+        self.assertIn("gh_top_hits_completed := true", callback)
         self.assertIn("blank(duration=0.)", callback)
         self.assertIn("gh_top_hits_calls", callback)
         calls = assignment_block(self.schedule, "gh_top_hits_calls")
@@ -201,9 +202,10 @@ class GospelHitsScheduleContract(unittest.TestCase):
 
     def test_top_hits_only_activates_saturday_at_ten_when_ready(self):
         body = assignment_block(self.schedule, "gh_grade_semanal")
-        self.assertIn("predicate.activates", self.schedule)
         self.assertIn('time.predicate("6w and 10h")', self.schedule)
-        self.assertIn("gh_top_hits_activation", body)
+        self.assertIn("gh_top_hits_started", self.schedule)
+        self.assertIn("gh_top_hits_completed", self.schedule)
+        self.assertIn("gh_top_hits_ready", body)
         self.assertIn("gh_programa_top_hits", body)
 
     def test_top_hits_updater_requires_ten_songs_and_nine_sequential_rank_calls(self):
