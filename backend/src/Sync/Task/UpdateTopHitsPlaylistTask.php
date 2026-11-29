@@ -75,7 +75,10 @@ final class UpdateTopHitsPlaylistTask extends AbstractTask
         $rankCalls = $this->findPlaylist($station, self::RANK_CALLS_SHORT_NAME);
 
         if (
-            !$this->isSongsPlaylist($topHits)
+            !$topHits instanceof StationPlaylist
+            || !$opening instanceof StationPlaylist
+            || !$rankCalls instanceof StationPlaylist
+            || !$this->isSongsPlaylist($topHits)
             || !$this->isSongsPlaylist($opening)
             || !$this->isSongsPlaylist($rankCalls)
             || $opening->media_items->count() < 1
