@@ -191,7 +191,7 @@ class GospelHitsScheduleContract(unittest.TestCase):
         callback = function_block(self.schedule, "gh_top_hits_after_track")
         self.assertIn("gh_top_hits_counter() >= 19", callback)
         self.assertIn("gh_top_hits_completed := true", callback)
-        self.assertIn("blank(duration=0.)", callback)
+        self.assertIn("source.fail()", callback)
         musical = assignment_block(self.schedule, "gh_top_hits_musical")
         self.assertIn('playlist_top_hits.m3u', musical)
         self.assertIn("gh_top_hits_after_track", musical)
