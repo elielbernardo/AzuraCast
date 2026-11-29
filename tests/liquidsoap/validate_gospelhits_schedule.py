@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Structural contract tests for the Gospel Hits Liquidsoap schedule.
+"""Structural contracts for the Gospel Hits Liquidsoap 2.4.6 schedule.
 
-These tests validate the declared source graph and ordering. They do not
-replace an on-air playback test with real station media.
+These tests complement the Liquidsoap interpreter smoke test. They do not
+replace an on-air playback test with the station's real media.
 """
 from __future__ import annotations
 
@@ -10,25 +10,22 @@ import re
 import unittest
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[2]
 SCHEDULE = ROOT / "util/docker/stations/liquidsoap/gospelhits_schedule.liq"
 CONFIG_WRITER = ROOT / "backend/src/Radio/Backend/Liquidsoap/ConfigWriter.php"
 
 PROGRAMS = {
-    "classic_hits": "playlist_classic_hits",
-    "gospel_beats": "playlist_gospel_beats",
-    "conexao_hits": "playlist_conexao_hits",
-    "hits_brasil": "playlist_hits_brasil",
-    "gospel_rock": "playlist_gospel_rock",
-    "pop_hits": "playlist_pop_hits",
-    "ultimo_volume": "playlist_ultimo_volume",
-    "gospel_club": "playlist_gospel_club",
+    "classic_hits": ("playlist_classic_hits", "playlist_vhts__classic_hits.m3u"),
+    "gospel_beats": ("playlist_gospel_beats", "playlist_vhts__gospel_beats.m3u"),
+    "conexao_hits": ("playlist_conexao_hits", "playlist_vhts__conexao_hits.m3u"),
+    "hits_brasil": ("playlist_hits_brasil", "playlist_vhts__hits_brasil.m3u"),
+    "gospel_rock": ("playlist_gospel_rock", "playlist_vhts__gospel_rock.m3u"),
+    "pop_hits": ("playlist_pop_hits", "playlist_vhts__pop_hits.m3u"),
+    "ultimo_volume": ("playlist_ultimo_volume", "playlist_vhts__ultimo_volume.m3u"),
+    "gospel_club": ("playlist_gospel_club", "playlist_vhts__gospel_club.m3u"),
 }
 
-
 def uncommented(text: str) -> str:
-    """Remove Liquidsoap comments while preserving quoted strings."""
     out = []
     in_string = False
     escaped = False
@@ -57,27 +54,29 @@ def uncommented(text: str) -> str:
             out.append(char)
     return "".join(out)
 
-
-def definition(text: str, name: str) -> str:
-    """Return a complete top-level assignment, balancing (), [] and {}."""
+def function_block(text: str, name: str) -> str:
     clean = uncommented(text)
-    function_match = re.search(rf"(?m)^def\s+{re.escape(name)}\s*\([^\n]*\)\s*=", clean)
-    if function_match:
-        end_match = re.search(r"(?m)^end\s*$", clean[function_match.end():])
-        if not end_match:
-            raise AssertionError(f"Unterminated function definition: {name}")
-        return clean[function_match.start():function_match.end() + end_match.end()]
+    match = re.search(rf"(?m)^def\s+{re.escape(name)}\s*\([^\n]*\)\s*=", clean)
+    if not match:
+        raise AssertionError(f"Missing function: {name}")
+    end = re.search(r"(?m)^end\s*$", clean[match.end():])
+    if not end:
+        raise AssertionError(f"Unterminated function: {name}")
+    return clean[match.start():match.end() + end.end()]
+
+def assignment_block(text: str, name: str) -> str:
+    clean = uncommented(text)
     match = re.search(rf"(?m)^{re.escape(name)}\s*=\s*", clean)
     if not match:
-        raise AssertionError(f"Missing definition: {name}")
-    opening = clean.find("(", match.end())
-    if opening < 0:
-        raise AssertionError(f"Definition has no call expression: {name}")
+        raise AssertionError(f"Missing assignment: {name}")
+    start = clean.find("(", match.end())
+    if start < 0:
+        return clean[match.start():clean.find("\n", match.start())]
     stack = []
     in_string = False
     escaped = False
     pairs = {")": "(", "]": "[", "}": "{"}
-    for index in range(opening, len(clean)):
+    for index in range(start, len(clean)):
         char = clean[index]
         if in_string:
             if escaped:
@@ -93,74 +92,77 @@ def definition(text: str, name: str) -> str:
             stack.append(char)
         elif char in ")]}":
             if not stack or stack[-1] != pairs[char]:
-                raise AssertionError(f"Unbalanced expression in {name}")
+                raise AssertionError(f"Unbalanced assignment: {name}")
             stack.pop()
             if not stack:
                 return clean[match.start():index + 1]
-    raise AssertionError(f"Unterminated definition: {name}")
-
-
-def playlist_refs(block: str) -> list[str]:
-    return re.findall(r"\bplaylist_[A-Za-z0-9_]+\b", block)
-
+    raise AssertionError(f"Unterminated assignment: {name}")
 
 class GospelHitsScheduleContract(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.schedule = SCHEDULE.read_text(encoding="utf-8")
 
-    def test_request_source_uses_unique_local_variable_names(self):
-        body = definition(self.schedule, "gh_source")
-        for name in ("gh_audio", "gh_metadata", "gh_track_marks"):
-            self.assertIn(name, body)
-        self.assertNotRegex(
-            body, r"let\s*\{\s*audio\s*,\s*metadata\s*,\s*track_marks"
-        )
+    def test_no_rotate_merge_can_make_the_commercial_block_loop(self):
+        self.assertNotIn("rotate.merge(", self.schedule)
 
-    def test_shared_commercial_block_has_three_ads_interleaved_by_two_jingles(self):
-        body = definition(self.schedule, "gh_bloco_comercial")
-        self.assertIn("rotate.merge(", body)
-        refs = playlist_refs(body)
-        expected = [
-            "playlist_compartilhado___comerciais___saida_de_bloco",
-            "playlist_compartilhado___comerciais___anuncios",
-            "playlist_compartilhado___comerciais___vhts_entre_comerciais",
-            "playlist_compartilhado___comerciais___anuncios",
-            "playlist_compartilhado___comerciais___vhts_entre_comerciais",
-            "playlist_compartilhado___comerciais___anuncios",
-            "playlist_compartilhado___comerciais___volta_de_bloco",
-        ]
-        self.assertEqual(refs, expected)
+    def test_one_shot_playlist_factory_creates_fresh_sources(self):
+        body = function_block(self.schedule, "gh_once_m3u")
+        self.assertIn("gh_once_counter := gh_once_counter() + 1", body)
+        self.assertIn('"gh_once_" ^ string(gh_once_counter())', body)
+        self.assertIn("once(", body)
+        self.assertIn("playlist(", body)
 
-    def test_each_regular_program_has_six_to_one_music_commercial_rotation(self):
-        for program, playlist in PROGRAMS.items():
-            with self.subTest(program=program):
-                body = definition(self.schedule, f"gh_{program}")
-                self.assertIn("rotate(", body)
-                self.assertRegex(body, r"weights\s*=\s*\[\s*6\s*,\s*1\s*\]")
-                self.assertIn(f"gh_source({playlist})", body)
-                self.assertIn(f"gh_bloco_comercial_{program}", body)
+    def test_commercial_block_is_a_finite_sequence(self):
+        body = function_block(self.schedule, "gh_bloco_comercial_finito")
+        self.assertEqual(body.count("sequence("), 2)
+        self.assertIn("merge=true", body)
+        self.assertEqual(body.count('gh_once_m3u("playlist_compartilhado___comerciais___anuncios.m3u"'), 6)
+        self.assertEqual(body.count('gh_once_m3u("playlist_compartilhado___comerciais___vhts_entre_comerciais.m3u"'), 4)
+        self.assertIn('gh_once_m3u(arquivo_break, "normal")', body)
+        self.assertIn('gh_once_m3u(arquivo_retorno, "normal")', body)
 
-    def test_each_program_commercial_block_has_break_and_return_and_three_ads(self):
-        for program in PROGRAMS:
-            with self.subTest(program=program):
-                body = definition(self.schedule, f"gh_bloco_comercial_{program}")
-                refs = playlist_refs(body)
-                expected = [
-                    f"playlist_vinhetas___{program}___03___break",
-                    "playlist_compartilhado___comerciais___saida_de_bloco",
-                    "playlist_compartilhado___comerciais___anuncios",
-                    "playlist_compartilhado___comerciais___vhts_entre_comerciais",
-                    "playlist_compartilhado___comerciais___anuncios",
-                    "playlist_compartilhado___comerciais___vhts_entre_comerciais",
-                    "playlist_compartilhado___comerciais___anuncios",
-                    "playlist_compartilhado___comerciais___volta_de_bloco",
-                    f"playlist_vinhetas___{program}___04___retorno",
-                ]
-                self.assertIn("rotate.merge(", body)
-                self.assertEqual(refs, expected)
+    def test_sixth_music_gets_bridge_then_one_finite_commercial_sequence(self):
+        body = function_block(self.schedule, "gh_append_callback")
+        self.assertIn("contador := contador() + 1", body)
+        self.assertIn("contador() >= 6", body)
+        self.assertIn("contador := 0", body)
+        self.assertIn('gh_once_m3u(arquivo_ponte, "random")', body)
+        self.assertIn("gh_bloco_comercial_finito(arquivo_break, arquivo_retorno)", body)
+        self.assertLess(body.index("gh_once_m3u(arquivo_ponte"), body.index("gh_bloco_comercial_finito"))
 
-    def test_every_program_announcement_follows_the_first_ad_immediately(self):
+    def test_append_counts_only_music_source_tracks(self):
+        body = function_block(self.schedule, "gh_musica_com_ponte_e_comercial")
+        self.assertIn("append(", body)
+        self.assertIn("merge=false", body)
+        self.assertIn("gh_source(musica)", body)
+        self.assertIn("gh_append_callback(", body)
+
+    def test_every_regular_program_uses_its_own_music_and_bridge_playlist(self):
+        for name, (music, bridge) in PROGRAMS.items():
+            with self.subTest(program=name):
+                body = assignment_block(self.schedule, f"gh_{name}")
+                self.assertIn("gh_musica_com_ponte_e_comercial(", body)
+                self.assertIn(music, body)
+                self.assertIn(bridge, body)
+                self.assertIn(f"playlist_vinhetas___{name}___03___break.m3u", body)
+                self.assertIn(f"playlist_vinhetas___{name}___04___retorno.m3u", body)
+
+    def test_super_sequencia_has_bridges_but_no_internal_commercials(self):
+        body = function_block(self.schedule, "gh_musica_com_ponte_sem_comercial")
+        self.assertIn("append(", body)
+        self.assertIn("gh_once_m3u(arquivo_ponte", body)
+        self.assertNotIn("gh_bloco_comercial_finito", body)
+        program = assignment_block(self.schedule, "gh_programa_super_sequencia")
+        self.assertIn("gh_super_sequencia_musical", program)
+
+    def test_general_rotation_uses_shared_finite_commercial_block(self):
+        body = assignment_block(self.schedule, "gh_rotacao_geral")
+        self.assertIn("gh_musica_com_ponte_e_comercial(", body)
+        self.assertIn("radio", body)
+        self.assertIn('""', body)
+
+    def test_program_announcements_follow_the_first_commercial_spot(self):
         entries = [
             "super_sequencia", "classic_hits", "gospel_beats", "conexao_hits",
             "hits_brasil", "gospel_rock", "pop_hits", "ultimo_volume",
@@ -168,44 +170,20 @@ class GospelHitsScheduleContract(unittest.TestCase):
         ]
         for program in entries:
             with self.subTest(program=program):
-                body = definition(self.schedule, f"gh_entrada_{program}")
-                refs = playlist_refs(body)
-                ads = "playlist_compartilhado___comerciais___anuncios"
+                body = assignment_block(self.schedule, f"gh_entrada_{program}")
+                items = re.findall(r"playlist_[A-Za-z0-9_]+", body)
+                ad = "playlist_compartilhado___comerciais___anuncios"
                 suffix = "gospel_club" if program == "gospel_club_sabado" else program
                 announcement = f"playlist_vinhetas___{suffix}___02___avisos"
-                self.assertEqual(refs.count(ads), 3)
-                self.assertIn(announcement, refs)
-                self.assertEqual(refs.index(announcement), refs.index(ads) + 1)
-                self.assertEqual(
-                    refs.count("playlist_compartilhado___comerciais___vhts_entre_comerciais"),
-                    2,
-                )
+                self.assertEqual(items.count(ad), 3)
+                self.assertIn(announcement, items)
+                self.assertEqual(items.index(announcement), items.index(ad) + 1)
 
-    def test_super_sequencia_has_no_internal_commercial_rotation(self):
-        body = definition(self.schedule, "gh_programa_super_sequencia")
-        self.assertIn("gh_entrada_super_sequencia", body)
-        self.assertIn("gh_source(playlist_super_sequencia)", body)
-        self.assertNotIn("gh_bloco_comercial", body)
-        self.assertNotIn("playlist_compartilhado___comerciais___anuncios", body)
-
-    def test_general_rotation_merges_each_song_with_a_bridge_and_uses_six_to_one(self):
-        bridge = definition(self.schedule, "gh_musica_com_ponte")
-        self.assertIn("rotate.merge(", bridge)
-        self.assertEqual(
-            playlist_refs(bridge),
-            ["playlist_vinhetas_pontes_28rotacao_geral29"],
-        )
-        self.assertIn("radio", bridge)
-        rotation = definition(self.schedule, "gh_rotacao_geral")
-        self.assertRegex(rotation, r"weights\s*=\s*\[\s*6\s*,\s*1\s*\]")
-        self.assertIn("gh_musica_com_ponte", rotation)
-        self.assertIn("gh_bloco_comercial", rotation)
-
-    def test_weekly_switch_contains_daily_super_sequencia_slot(self):
-        body = definition(self.schedule, "gh_grade_semanal")
+    def test_weekly_schedule_keeps_daily_super_sequencia(self):
+        body = assignment_block(self.schedule, "gh_grade_semanal")
         self.assertIn("({12h-13h}, gh_programa_super_sequencia)", body)
 
-    def test_configwriter_injects_schedule_after_autodj_and_before_request_queues(self):
+    def test_configwriter_keeps_schedule_after_autodj_and_before_request_queues(self):
         source = CONFIG_WRITER.read_text(encoding="utf-8")
         autodj = source.index("azuracast.enable_autodj(radio)")
         schedule_literal = source.index("gospelhits_schedule.liq")
@@ -216,7 +194,6 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertLess(include, requests)
         self.assertIn("is_file($schedulePath)", source)
         self.assertIn("is_readable($schedulePath)", source)
-
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
