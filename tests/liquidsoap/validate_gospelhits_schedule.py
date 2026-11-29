@@ -112,6 +112,7 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn('"gh_once_" ^ string(gh_once_counter())', body)
         self.assertIn("once(", body)
         self.assertIn("playlist(", body)
+        self.assertIn("azuracast.utilities.drop_metadata(", body)
 
     def test_commercial_block_is_a_finite_sequence(self):
         body = function_block(self.schedule, "gh_bloco_comercial_finito")
@@ -121,6 +122,7 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertEqual(body.count('gh_once_m3u("playlist_compartilhado___comerciais___vhts_entre_comerciais.m3u"'), 4)
         self.assertIn('gh_once_m3u(arquivo_break, "normal")', body)
         self.assertIn('gh_once_m3u(arquivo_retorno, "normal")', body)
+        self.assertEqual(body.count('gh_once_m3u("playlist_compartilhado___comerciais___vhts_entre_comerciais.m3u", "normal")'), 4)
 
     def test_sixth_music_gets_bridge_then_one_finite_commercial_sequence(self):
         body = function_block(self.schedule, "gh_append_callback")
