@@ -8,6 +8,7 @@ use App\Entity\Interfaces\SongInterface;
 use App\Entity\SongHistory;
 use App\Entity\Station;
 use App\Entity\StationMedia;
+use App\Entity\StationPlaylist;
 use App\Utilities\Time;
 use Carbon\CarbonImmutable;
 use DateTimeImmutable;
@@ -111,6 +112,134 @@ final class SongHistoryRepository extends AbstractStationBasedRepository
             ->setMaxResults(max(1, $limit))
             ->getArrayResult();
 
+        $media = [];
+        foreach ($rows as $row) {
+            $record = $this->em->find(StationMedia::class, (int)$row['media_id']);
+            if ($record instanceof StationMedia) {
+                $media[] = $record;
+            }
+        }
+
+        return $media;
+    }
+
+
+    /**
+     * Return media from one program playlist ranked by average audience during playback.
+     *
+     * Only completed plays with at least one listener sample are considered. Requiring
+     * multiple sampled plays avoids choosing a highlight from a single unusual execution.
+     *
+     * @param int[] $excludeMediaIds Media IDs already used by the weekly chart or another highlight.
+     * @return StationMedia[]
+     */
+    public function getMostListenedMediaInPlaylist(
+        Station $station,
+        StationPlaylist $playlist,
+        DateTimeImmutable $start,
+        array $excludeMediaIds = [],
+        int $minimumAudiencePlays = 3,
+        int $limit = 10
+    ): array {
+        $excludeClause = ($excludeMediaIds !== [])
+            ? 'AND sm.id NOT IN (:excludedMediaIds)'
+            : '';
+
+        $rows = $this->em->createQuery(sprintf(
+            <<<'DQL'
+                SELECT sm.id AS media_id,
+                    AVG(
+                        (
+                            COALESCE(sh.listeners_start, sh.listeners_end)
+                            + COALESCE(sh.listeners_end, sh.listeners_start)
+                        ) / 2
+                    ) AS average_listeners,
+                    COUNT(sh.id) AS play_count,
+                    MAX(sh.timestamp_end) AS last_played
+                FROM App\\Entity\\SongHistory sh
+                JOIN sh.media sm
+                JOIN sh.playlist p
+                WHERE sh.station = :station
+                AND sh.playlist = :playlist
+                AND p.is_jingle = 0
+                AND sh.timestamp_end IS NOT NULL
+                AND sh.timestamp_end >= :start
+                AND sh.is_visible = 1
+                AND (sh.listeners_start IS NOT NULL OR sh.listeners_end IS NOT NULL)
+                %s
+                GROUP BY sm.id
+                HAVING COUNT(sh.id) >= :minimumAudiencePlays
+                ORDER BY average_listeners DESC, play_count DESC, last_played DESC, media_id ASC
+            DQL,
+            $excludeClause
+        ))->setParameter('station', $station)
+            ->setParameter('playlist', $playlist)
+            ->setParameter('start', $start)
+            ->setParameter('minimumAudiencePlays', max(1, $minimumAudiencePlays));
+
+        if ($excludeMediaIds !== []) {
+            $rows->setParameter('excludedMediaIds', $excludeMediaIds);
+        }
+
+        $resultRows = $rows->setMaxResults(max(1, $limit))->getArrayResult();
+
+        return $this->hydrateMediaRows($resultRows);
+    }
+
+    /**
+     * Fallback ranking for a program when there are not enough listener samples.
+     *
+     * @param int[] $excludeMediaIds Media IDs already used by the weekly chart or another highlight.
+     * @return StationMedia[]
+     */
+    public function getMostPlayedMediaInPlaylist(
+        Station $station,
+        StationPlaylist $playlist,
+        DateTimeImmutable $start,
+        array $excludeMediaIds = [],
+        int $limit = 10
+    ): array {
+        $excludeClause = ($excludeMediaIds !== [])
+            ? 'AND sm.id NOT IN (:excludedMediaIds)'
+            : '';
+
+        $query = $this->em->createQuery(sprintf(
+            <<<'DQL'
+                SELECT sm.id AS media_id, COUNT(sh.id) AS play_count,
+                    MAX(sh.timestamp_end) AS last_played
+                FROM App\\Entity\\SongHistory sh
+                JOIN sh.media sm
+                JOIN sh.playlist p
+                WHERE sh.station = :station
+                AND sh.playlist = :playlist
+                AND p.is_jingle = 0
+                AND sh.timestamp_end IS NOT NULL
+                AND sh.timestamp_end >= :start
+                AND sh.is_visible = 1
+                %s
+                GROUP BY sm.id
+                ORDER BY play_count DESC, last_played DESC, media_id ASC
+            DQL,
+            $excludeClause
+        ))->setParameter('station', $station)
+            ->setParameter('playlist', $playlist)
+            ->setParameter('start', $start);
+
+        if ($excludeMediaIds !== []) {
+            $query->setParameter('excludedMediaIds', $excludeMediaIds);
+        }
+
+        return $this->hydrateMediaRows(
+            $query->setMaxResults(max(1, $limit))->getArrayResult()
+        );
+    }
+
+    /**
+     * @param array<array{media_id: int|string}> $rows
+     * @return StationMedia[]
+     */
+    private function hydrateMediaRows(array $rows): array
+    {
         $media = [];
         foreach ($rows as $row) {
             $record = $this->em->find(StationMedia::class, (int)$row['media_id']);
