@@ -67,6 +67,7 @@ return static function (CallableEventDispatcherInterface $dispatcher) {
         function (App\Event\GetSyncTasks $e) {
             $e->addTasks([
                 App\Sync\Task\CheckFolderPlaylistsTask::class,
+                App\Sync\Task\UpdateTopHitsPlaylistTask::class,
                 App\Sync\Task\CheckMediaTask::class,
                 App\Sync\Task\CheckPodcastMediaTask::class,
                 App\Sync\Task\CheckPodcastPlaylistsTask::class,
