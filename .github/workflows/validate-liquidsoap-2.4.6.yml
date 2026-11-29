@@ -89,7 +89,7 @@ jobs:
   publish-test-image:
     name: Publish isolated Gospel Hits test image
     needs: build-test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/fix/gospelhits-commercial-rotation-20261128'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/fix/gospelhits-commercial-rotation-20261128' || github.ref == 'refs/heads/fix/top-hits-break-after-six-songs-20261129')
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
