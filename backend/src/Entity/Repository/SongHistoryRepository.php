@@ -7,6 +7,7 @@ namespace App\Entity\Repository;
 use App\Entity\Interfaces\SongInterface;
 use App\Entity\SongHistory;
 use App\Entity\Station;
+use App\Entity\StationMedia;
 use App\Utilities\Time;
 use Carbon\CarbonImmutable;
 use DateTimeImmutable;
@@ -82,8 +83,8 @@ final class SongHistoryRepository extends AbstractStationBasedRepository
                 AND LOWER(p.name) NOT LIKE :announcement
                 AND LOWER(p.name) NOT LIKE :jingle
                 AND LOWER(p.name) NOT LIKE :opening
-                AND LOWER(p.name) NOT LIKE :break
-                AND LOWER(p.name) NOT LIKE :return
+                AND LOWER(p.name) NOT LIKE :breakPlaylist
+                AND LOWER(p.name) NOT LIKE :returnPlaylist
                 AND LOWER(p.name) NOT LIKE :topHits
                 GROUP BY IDENTITY(sh.media)
                 ORDER BY play_count DESC, last_played DESC, media_id ASC
@@ -94,8 +95,8 @@ final class SongHistoryRepository extends AbstractStationBasedRepository
             ->setParameter('announcement', '%anuncio%')
             ->setParameter('jingle', '%vinheta%')
             ->setParameter('opening', '%abertura%')
-            ->setParameter('break', '%break%')
-            ->setParameter('return', '%retorno%')
+            ->setParameter('breakPlaylist', '%break%')
+            ->setParameter('returnPlaylist', '%retorno%')
             ->setParameter('topHits', '%top hits%')
             ->setMaxResults(max(1, $limit))
             ->getArrayResult();
