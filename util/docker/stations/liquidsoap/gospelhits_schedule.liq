@@ -102,6 +102,27 @@ def gh_musica_com_ponte_e_comercial(id_fluxo, musica, arquivo_ponte, arquivo_bre
   )
 end
 
+# A rotacao geral recebe a fonte dinamica do AutoDJ (request.dynamic).
+# buffer() separa o relogio da fonte de entrada do relogio usado pelo crossfade,
+# evitando que a fonte controle sua propria latencia dentro do operador cross().
+def gh_musica_com_ponte_e_comercial_bufferizada(id_fluxo, musica, arquivo_ponte, arquivo_break, arquivo_retorno) =
+  contador = ref(0)
+  musica_bufferizada = buffer(
+    id="gh_rotacao_geral_autodj_buffer",
+    buffer=2.0,
+    max=10.0,
+    replay_metadata=true,
+    gh_source(musica)
+  )
+  append(
+    id=id_fluxo,
+    merge=false,
+    musica_bufferizada,
+    fun (metadata) ->
+      gh_append_callback(contador, id_fluxo, arquivo_ponte, arquivo_break, arquivo_retorno, metadata)
+  )
+end
+
 # A Super Sequencia recebe uma ponte apos cada musica e nunca recebe comerciais internos.
 def gh_musica_com_ponte_sem_comercial(id_fluxo, musica, arquivo_ponte) =
   append(
@@ -505,7 +526,7 @@ gh_grade_semanal = switch(
 
 # A rotacao geral usa a mesma regra dos programas: ponte apos as cinco
 # primeiras musicas; a sexta segue diretamente para o bloco comercial.
-gh_rotacao_geral = gh_musica_com_ponte_e_comercial(
+gh_rotacao_geral = gh_musica_com_ponte_e_comercial_bufferizada(
   "gh_rotacao_geral",
   radio,
   "playlist_vinhetas_pontes_28rotacao_geral29.m3u",
