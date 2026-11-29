@@ -392,6 +392,13 @@ gh_top_hits_counter = ref(0)
 gh_top_hits_time = time.predicate("6w and 10h-11h")
 gh_top_hits_started = ref(false)
 gh_top_hits_completed = ref(false)
+gh_top_hits_closing = gh_once_m3u("playlist_vinhetas___top_hits___05___encerramento.m3u", "normal")
+gh_top_hits_closing.on_track(
+  synchronous=true,
+  fun (metadata) ->
+    gh_top_hits_completed := true
+    log("GOSPEL HITS: encerramento do Top Hits executado")
+)
 
 def gh_top_hits_ready() =
   if not gh_top_hits_time() then
@@ -423,9 +430,8 @@ def gh_top_hits_after_track(metadata) =
     )
   else
     if gh_top_hits_counter() >= 26 then
-      gh_top_hits_completed := true
-      log("GOSPEL HITS: Top Hits terminou apos a primeira colocada")
-      gh_once_m3u("playlist_vinhetas___top_hits___05___encerramento.m3u", "normal")
+      log("GOSPEL HITS: ranking concluido; executando encerramento do Top Hits")
+      gh_top_hits_closing
     else
       null
     end
