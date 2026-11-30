@@ -43,6 +43,21 @@ def gh_once_m3u(nome, modo) =
   )
 end
 
+# Remove caminhos repetidos antes do sorteio. A selecao por posicao, sozinha,
+# nao impediria repetir a mesma midia se ela aparecesse duas vezes no M3U.
+def gh_unique_paths(arquivos) =
+  list.fold(
+    fun (unicos, arquivo) ->
+      if list.exists(fun (existente) -> existente == arquivo, unicos) then
+        unicos
+      else
+        list.append(unicos, [arquivo])
+      end,
+    [],
+    arquivos
+  )
+end
+
 # Sorteia tres institucionais distintos e duas VHTs distintas para cada bloco.
 # Uma unica playlist.list finita pre-carrega as cinco faixas antes da execucao,
 # evitando que fontes independentes entrem em fallback entre os itens.
@@ -51,20 +66,20 @@ def gh_bloco_anuncios_com_vhts() =
   id_bloco = "gh_anuncios_vhts_bloco_" ^ string(gh_once_counter())
   # Use Liquidsoap's M3U parser: file.lines() returns raw lines and can
   # mistakenly treat #EXTM3U / #EXTINF headers as playable audio paths.
-  anuncios = list.filter(
+  anuncios = gh_unique_paths(list.filter(
     fun (arquivo) -> string.length(arquivo) > 0,
     playlist.files(
       mime_type="audio/x-mpegurl",
       gh_playlist_dir ^ "playlist_compartilhado___comerciais___anuncios.m3u"
     )
-  )
-  vhts = list.filter(
+  ))
+  vhts = gh_unique_paths(list.filter(
     fun (arquivo) -> string.length(arquivo) > 0,
     playlist.files(
       mime_type="audio/x-mpegurl",
       gh_playlist_dir ^ "playlist_compartilhado___comerciais___vhts_entre_comerciais.m3u"
     )
-  )
+  ))
   if list.length(anuncios) < 3 or list.length(vhts) < 2 then
     log("GOSPEL HITS: ERRO - faltam institucionais ou VHTs para montar o bloco comercial")
     source.fail()
@@ -96,6 +111,9 @@ end
 # Bloco comercial unico para a rotacao geral, programas e Top Hits.
 # Os itens de cada fonte sao preparados juntos e reproduzidos ate a fonte terminar.
 def gh_bloco_comercial_finito(arquivo_break, arquivo_retorno) =
+  # Cada instancia dinamica recebe um ID proprio, inclusive na rotacao geral.
+  gh_once_counter := gh_once_counter() + 1
+  id_comercial = "gh_comercial_finito_" ^ string(gh_once_counter())
   fontes_break =
     if arquivo_break == "" then
       []
@@ -122,7 +140,7 @@ def gh_bloco_comercial_finito(arquivo_break, arquivo_retorno) =
     )
   )
   sequence(
-    id="gh_comercial_finito_" ^ arquivo_break,
+    id=id_comercial,
     merge=false,
     single_track=false,
     fontes
