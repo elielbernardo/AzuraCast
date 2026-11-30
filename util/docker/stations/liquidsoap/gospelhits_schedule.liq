@@ -47,6 +47,8 @@ end
 # Uma unica playlist.list finita pre-carrega as cinco faixas antes da execucao,
 # evitando que fontes independentes entrem em fallback entre os itens.
 def gh_bloco_anuncios_com_vhts() =
+  gh_once_counter := gh_once_counter() + 1
+  id_bloco = "gh_anuncios_vhts_bloco_" ^ string(gh_once_counter())
   anuncios = list.filter(
     fun (linha) -> string.length(linha) > 0,
     file.lines(gh_playlist_dir ^ "playlist_compartilhado___comerciais___anuncios.m3u")
@@ -72,7 +74,7 @@ def gh_bloco_anuncios_com_vhts() =
     gh_source(
       azuracast.utilities.drop_metadata(
         playlist.list(
-          id="gh_anuncios_vhts_bloco",
+          id=id_bloco,
           mode="normal",
           loop=false,
           prefetch=5,
