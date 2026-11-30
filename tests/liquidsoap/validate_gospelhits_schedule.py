@@ -156,11 +156,14 @@ class GospelHitsScheduleContract(unittest.TestCase):
         smoke = (ROOT / "tests/liquidsoap/gospelhits-commercial-runtime-smoke.liq").read_text(encoding="utf-8")
         self.assertIn("gh_selecionar_anuncios_com_vhts()", smoke)
         self.assertIn("assert(list.length(selected) == 5)", smoke)
-        self.assertIn("gh_top_hits_musical.on_track", smoke)
+        self.assertIn("gh_program_return_smoke", smoke)
+        self.assertIn("gh_program_return_track_seen", smoke)
+        self.assertIn("== 8", smoke)
+        self.assertIn("gh_top_hits_track_seen", smoke)
         self.assertIn("gh_source_fail_stress", smoke)
         self.assertIn("== 36", smoke)
         self.assertIn("== 500", smoke)
-        self.assertIn("== 536", smoke)
+        self.assertIn("== 544", smoke)
         self.assertIn("output.dummy", smoke)
 
     def test_commercial_block_is_one_finite_sequence_with_guaranteed_return(self):
@@ -172,7 +175,20 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn('gh_once_m3u("playlist_compartilhado___comerciais___saida_de_bloco.m3u", "normal")', body)
         self.assertIn('gh_once_m3u("playlist_compartilhado___comerciais___volta_de_bloco.m3u", "normal")', body)
         self.assertIn('gh_once_m3u(arquivo_break, "normal")', body)
-        self.assertIn('gh_once_m3u(arquivo_retorno, "normal")', body)
+        self.assertIn("gh_retorno_programa(arquivo_retorno)", body)
+        self.assertNotIn('gh_once_m3u(arquivo_retorno, "normal")', body)
+
+    def test_program_return_loader_builds_a_validated_finite_source(self):
+        body = function_block(self.schedule, "gh_retorno_programa")
+        self.assertIn("playlist.files(", body)
+        self.assertIn("list.length(arquivos_retorno) == 0", body)
+        self.assertIn("playlist.list(", body)
+        self.assertIn('id_retorno = "gh_retorno_programa_"', body)
+        self.assertIn('mode="normal"', body)
+        self.assertIn("loop=false", body)
+        self.assertIn("prefetch=1", body)
+        self.assertIn("gh_source(", body)
+        self.assertIn("arquivo_retorno", body)
 
     def test_sixth_music_goes_directly_to_commercial_without_bridge(self):
         body = function_block(self.schedule, "gh_append_callback")
