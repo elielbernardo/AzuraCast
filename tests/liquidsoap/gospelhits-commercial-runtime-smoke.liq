@@ -37,16 +37,33 @@ assert(selected_2 != selected_4)
 
 log("GOSPEL HITS: selection order and uniqueness passed.")
 
+# Verifica o retorno especifico apos a volta compartilhada.
+# 1 saida + 5 midias + 1 volta compartilhada + 1 retorno especifico = 8 faixas.
+gh_program_return_smoke = gh_bloco_comercial_finito("", "playlist_test_program_return.m3u")
+gh_program_return_track_count = ref(0)
+
+def gh_program_return_track_seen(metadata) =
+  gh_program_return_track_count := gh_program_return_track_count() + 1
+  if gh_program_return_track_count() == 8 then
+    log("GOSPEL HITS: program-specific return runtime passed: 8 tracks.")
+  end
+end
+
+gh_program_return_smoke.on_track(synchronous=true, gh_program_return_track_seen)
+
 # Top Hits has 26 entries. At item 16 it appends BREAK + exit + 5 media +
 # return + RETORNO (9 tracks); after item 26 it appends the closeout (1).
 # Expected audible track marks: 26 + 9 + 1 = 36.
 gh_top_hits_track_count = ref(0)
-gh_top_hits_musical.on_track(synchronous=true, fun (_) ->
+
+def gh_top_hits_track_seen(metadata) =
   gh_top_hits_track_count := gh_top_hits_track_count() + 1
   if gh_top_hits_track_count() == 36 then
     log("GOSPEL HITS: Top Hits runtime cycle passed: 36 tracks.")
   end
-)
+end
+
+gh_top_hits_musical.on_track(synchronous=true, gh_top_hits_track_seen)
 
 # Stress the documented append/source.fail pattern for 500 source tracks.
 gh_source_fail_stress = append(
@@ -66,28 +83,34 @@ gh_source_fail_stress = append(
 )
 
 gh_source_fail_stress_count = ref(0)
-gh_source_fail_stress.on_track(synchronous=true, fun (_) ->
+
+def gh_source_fail_stress_track_seen(metadata) =
   gh_source_fail_stress_count := gh_source_fail_stress_count() + 1
   if gh_source_fail_stress_count() == 500 then
     log("GOSPEL HITS: source.fail stress passed: 500 tracks.")
   end
-)
+end
+
+gh_source_fail_stress.on_track(synchronous=true, gh_source_fail_stress_track_seen)
 
 gh_runtime_source = sequence(
   id="gh_commercial_and_top_hits_runtime_smoke",
   merge=false,
   single_track=false,
-  [gh_top_hits_musical, gh_source_fail_stress]
+  [gh_program_return_smoke, gh_top_hits_musical, gh_source_fail_stress]
 )
 
 gh_runtime_track_count = ref(0)
-gh_runtime_source.on_track(synchronous=true, fun (_) ->
+
+def gh_runtime_track_seen(metadata) =
   gh_runtime_track_count := gh_runtime_track_count() + 1
-  if gh_runtime_track_count() == 536 then
-    log("GOSPEL HITS: runtime smoke passed: 36 Top Hits/commercial tracks + 500 source.fail stress tracks.")
+  if gh_runtime_track_count() == 544 then
+    log("GOSPEL HITS: runtime smoke passed: 8 program-return + 36 Top Hits/commercial + 500 source.fail stress tracks.")
     shutdown()
   end
-)
+end
+
+gh_runtime_source.on_track(synchronous=true, gh_runtime_track_seen)
 
 output.dummy(
   id="gh_runtime_smoke_output",
