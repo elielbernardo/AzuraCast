@@ -464,7 +464,8 @@ def gh_top_hits_ready() =
 end
 
 # The chart source contains 26 entries: 13 recorded VHTs and 13 songs.
-# This callback is a source callback and MUST always return a source.
+# append callbacks may return null when no extra track should be appended.
+# This avoids manufacturing an empty failing source between chart entries.
 def gh_top_hits_after_track(metadata) =
   gh_top_hits_counter := gh_top_hits_counter() + 1
   if gh_top_hits_counter() == 16 then
@@ -479,7 +480,7 @@ def gh_top_hits_after_track(metadata) =
       gh_top_hits_completed := true
       gh_top_hits_closing()
     else
-      source.fail()
+      null
     end
   end
 end
