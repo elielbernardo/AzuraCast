@@ -114,6 +114,45 @@ def gh_bloco_anuncios_com_vhts() =
   end
 end
 
+# Carrega o RETORNO especifico como uma lista finita e validada de arquivos.
+# Nao reutiliza a playlist generica de uma faixa: cada retorno de programa recebe
+# uma fonte propria, com ID unico, e todos os itens do M3U sao consumidos.
+def gh_retorno_programa(arquivo_retorno) =
+  if arquivo_retorno == "" then
+    []
+  else
+    caminho_retorno = gh_playlist_dir ^ arquivo_retorno
+    arquivos_retorno = list.filter(
+      fun (arquivo) -> string.length(arquivo) > 0,
+      playlist.files(
+        mime_type="audio/x-mpegurl",
+        caminho_retorno
+      )
+    )
+    if list.length(arquivos_retorno) == 0 then
+      log("GOSPEL HITS: ERRO - playlist de retorno especifica vazia ou sem arquivos: " ^ arquivo_retorno)
+      []
+    else
+      gh_once_counter := gh_once_counter() + 1
+      id_retorno = "gh_retorno_programa_" ^ string(gh_once_counter())
+      log("GOSPEL HITS: retorno especifico preparado: " ^ arquivo_retorno)
+      [
+        gh_source(
+          azuracast.utilities.drop_metadata(
+            playlist.list(
+              id=id_retorno,
+              mode="normal",
+              loop=false,
+              prefetch=1,
+              arquivos_retorno
+            )
+          )
+        )
+      ]
+    end
+  end
+end
+
 # Bloco comercial unico para a rotacao geral, programas e Top Hits.
 # Os itens de cada fonte sao preparados juntos e reproduzidos ate a fonte terminar.
 def gh_bloco_comercial_finito(arquivo_break, arquivo_retorno) =
@@ -126,12 +165,7 @@ def gh_bloco_comercial_finito(arquivo_break, arquivo_retorno) =
     else
       [gh_once_m3u(arquivo_break, "normal")]
     end
-  fontes_retorno =
-    if arquivo_retorno == "" then
-      []
-    else
-      [gh_once_m3u(arquivo_retorno, "normal")]
-    end
+  fontes_retorno = gh_retorno_programa(arquivo_retorno)
   fontes = list.append(
     list.append(
       list.append(
