@@ -33,6 +33,8 @@ def gh_once_m3u(nome, modo) =
           id="gh_once_" ^ string(gh_once_counter()),
           mime_type="audio/x-mpegurl",
           mode=modo,
+          loop=false,
+          prefetch=1,
           reload_mode="watch",
           gh_playlist_dir ^ nome
         )
@@ -41,39 +43,80 @@ def gh_once_m3u(nome, modo) =
   )
 end
 
-# Sequencia comercial finita: cada fonte fornece somente uma faixa.
-def gh_bloco_comercial_finito(arquivo_break, arquivo_retorno) =
-  if arquivo_break == "" then
-    sequence(
-      id="gh_comercial_finito_geral",
-      merge=true,
-      [
-        gh_once_m3u("playlist_compartilhado___comerciais___saida_de_bloco.m3u", "normal"),
-        gh_once_m3u("playlist_compartilhado___comerciais___anuncios.m3u", "random"),
-        gh_once_m3u("playlist_compartilhado___comerciais___vhts_entre_comerciais.m3u", "normal"),
-        gh_once_m3u("playlist_compartilhado___comerciais___anuncios.m3u", "random"),
-        gh_once_m3u("playlist_compartilhado___comerciais___vhts_entre_comerciais.m3u", "normal"),
-        gh_once_m3u("playlist_compartilhado___comerciais___anuncios.m3u", "random"),
-        gh_once_m3u("playlist_compartilhado___comerciais___volta_de_bloco.m3u", "normal")
-      ]
-    )
+# Sorteia tres institucionais distintos e duas VHTs distintas para cada bloco.
+# Uma unica playlist.list finita pre-carrega as cinco faixas antes da execucao,
+# evitando que fontes independentes entrem em fallback entre os itens.
+def gh_bloco_anuncios_com_vhts() =
+  anuncios = list.filter(
+    fun (linha) -> string.length(linha) > 0,
+    file.lines(gh_playlist_dir ^ "playlist_compartilhado___comerciais___anuncios.m3u")
+  )
+  vhts = list.filter(
+    fun (linha) -> string.length(linha) > 0,
+    file.lines(gh_playlist_dir ^ "playlist_compartilhado___comerciais___vhts_entre_comerciais.m3u")
+  )
+  if list.length(anuncios) < 3 or list.length(vhts) < 2 then
+    log("GOSPEL HITS: ERRO - faltam institucionais ou VHTs para montar o bloco comercial")
+    source.fail()
   else
-    sequence(
-      id="gh_comercial_finito_" ^ arquivo_break,
-      merge=true,
-      [
-        gh_once_m3u(arquivo_break, "normal"),
-        gh_once_m3u("playlist_compartilhado___comerciais___saida_de_bloco.m3u", "normal"),
-        gh_once_m3u("playlist_compartilhado___comerciais___anuncios.m3u", "random"),
-        gh_once_m3u("playlist_compartilhado___comerciais___vhts_entre_comerciais.m3u", "normal"),
-        gh_once_m3u("playlist_compartilhado___comerciais___anuncios.m3u", "random"),
-        gh_once_m3u("playlist_compartilhado___comerciais___vhts_entre_comerciais.m3u", "normal"),
-        gh_once_m3u("playlist_compartilhado___comerciais___anuncios.m3u", "random"),
-        gh_once_m3u("playlist_compartilhado___comerciais___volta_de_bloco.m3u", "normal"),
-        gh_once_m3u(arquivo_retorno, "normal")
-      ]
+    anuncios_sorteados = list.prefix(3, list.shuffle(anuncios))
+    vhts_sorteadas = list.prefix(2, list.shuffle(vhts))
+    midias = [
+      list.hd(anuncios_sorteados),
+      list.hd(vhts_sorteadas),
+      list.hd(list.tl(anuncios_sorteados)),
+      list.hd(list.tl(vhts_sorteadas)),
+      list.hd(list.tl(list.tl(anuncios_sorteados)))
+    ]
+    log("GOSPEL HITS: bloco comercial preparado com 3 institucionais e 2 VHTs sem repeticao")
+    gh_source(
+      azuracast.utilities.drop_metadata(
+        playlist.list(
+          id="gh_anuncios_vhts_bloco",
+          mode="normal",
+          loop=false,
+          prefetch=5,
+          midias
+        )
+      )
     )
   end
+end
+
+# Bloco comercial unico para a rotacao geral, programas e Top Hits.
+# Os itens de cada fonte sao preparados juntos e reproduzidos ate a fonte terminar.
+def gh_bloco_comercial_finito(arquivo_break, arquivo_retorno) =
+  fontes_break =
+    if arquivo_break == "" then
+      []
+    else
+      [gh_once_m3u(arquivo_break, "normal")]
+    end
+  fontes_retorno =
+    if arquivo_retorno == "" then
+      []
+    else
+      [gh_once_m3u(arquivo_retorno, "normal")]
+    end
+  fontes = list.append(
+    list.append(
+      list.append(
+        fontes_break,
+        [gh_once_m3u("playlist_compartilhado___comerciais___saida_de_bloco.m3u", "normal")]
+      ),
+      [gh_bloco_anuncios_com_vhts()]
+    ),
+    list.append(
+      [gh_once_m3u("playlist_compartilhado___comerciais___volta_de_bloco.m3u", "normal")],
+      fontes_retorno
+    )
+  )
+  sequence(
+    id="gh_comercial_finito_" ^ arquivo_break,
+    merge=false,
+    single_track=false,
+    fontes
+  )
 end
 
 # Conta somente as musicas. As cinco primeiras recebem ponte;
@@ -479,29 +522,6 @@ gh_programa_top_hits = sequence(
   ]
 )
 
-# Grade semanal: o bloco de entrada toca antes de cada programa.
-# O switch e track-sensitive para nao cortar a musica anterior.
-gh_grade_semanal = switch(
-  id="gh_grade_semanal",
-  track_sensitive=true,
-  [
-    (gh_top_hits_ready, gh_programa_top_hits),
-    ({12h-13h}, gh_programa_super_sequencia),
-
-    ({(1w or 2w or 3w or 4w or 5w or 6w) and 13h-14h}, gh_programa_classic_hits),
-    ({(1w or 2w or 3w or 4w or 5w or 6w) and 14h-15h}, gh_programa_gospel_beats),
-    ({(1w or 2w or 3w or 4w or 5w or 6w) and 15h-17h}, gh_programa_conexao_hits),
-
-    ({(1w or 2w or 3w or 4w or 5w) and 17h-18h}, gh_programa_hits_brasil),
-    ({6w and 17h-18h}, gh_programa_gospel_rock),
-    ({6w and 18h-21h}, gh_programa_pop_hits),
-
-    ({(1w or 2w or 3w or 4w) and 21h-24h}, gh_programa_ultimo_volume),
-    ({5w and 21h-24h}, gh_programa_gospel_club),
-    ({6w and 21h-24h}, gh_programa_gospel_club_sabado)
-  ]
-)
-
 # A rotacao geral usa a mesma regra dos programas: ponte apos as cinco
 # primeiras musicas; a sexta segue diretamente para o bloco comercial.
 gh_rotacao_geral = gh_musica_com_ponte_e_comercial(
@@ -541,15 +561,34 @@ gh_fechamento_diario = switch(
   ]
 )
 
-# A grade e a rotacao comercial ficam abaixo das filas nativas:
-# AutoDJ, pedidos e interrupcoes continuam sendo aplicados pelo AzuraCast.
-radio = fallback(
-  id="gh_grade_com_rotacao_geral",
+# Grade semanal: o bloco de entrada toca antes de cada programa.
+# O switch e track-sensitive para nao cortar a musica anterior.
+gh_grade_semanal = switch(
+  id="gh_grade_semanal",
   track_sensitive=true,
   [
-    gh_grade_semanal,
-    gh_fechamento_diario
+    (gh_top_hits_ready, gh_programa_top_hits),
+    ({12h-13h}, gh_programa_super_sequencia),
+
+    ({(1w or 2w or 3w or 4w or 5w or 6w) and 13h-14h}, gh_programa_classic_hits),
+    ({(1w or 2w or 3w or 4w or 5w or 6w) and 14h-15h}, gh_programa_gospel_beats),
+    ({(1w or 2w or 3w or 4w or 5w or 6w) and 15h-17h}, gh_programa_conexao_hits),
+
+    ({(1w or 2w or 3w or 4w or 5w) and 17h-18h}, gh_programa_hits_brasil),
+    ({6w and 17h-18h}, gh_programa_gospel_rock),
+    ({6w and 18h-21h}, gh_programa_pop_hits),
+
+    ({(1w or 2w or 3w or 4w) and 21h-24h}, gh_programa_ultimo_volume),
+    ({5w and 21h-24h}, gh_programa_gospel_club),
+    ({6w and 21h-24h}, gh_programa_gospel_club_sabado),
+    # Fora dos horarios de programas, executa encerramentos diarios ou rotacao geral.
+    ({true}, gh_fechamento_diario)
   ]
 )
+
+# O switch escolhe a grade pelo horario, nao pela disponibilidade momentanea.
+# mksafe preenche uma eventual espera com silencio, impedindo que o AutoDJ padrao
+# invada uma sequencia comercial ou corte o inicio da proxima faixa.
+radio = mksafe(gh_grade_semanal)
 
 log("GOSPEL HITS: grade semanal e blocos comerciais carregados")
