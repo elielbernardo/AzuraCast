@@ -58,14 +58,9 @@ def gh_unique_paths(arquivos) =
   )
 end
 
-# Sorteia tres institucionais distintos e duas VHTs distintas para cada bloco.
-# Uma unica playlist.list finita pre-carrega as cinco faixas antes da execucao,
-# evitando que fontes independentes entrem em fallback entre os itens.
-def gh_bloco_anuncios_com_vhts() =
-  gh_once_counter := gh_once_counter() + 1
-  id_bloco = "gh_anuncios_vhts_bloco_" ^ string(gh_once_counter())
-  # Use Liquidsoap's M3U parser: file.lines() returns raw lines and can
-  # mistakenly treat #EXTM3U / #EXTINF headers as playable audio paths.
+# Monta a lista deterministica em formato (anuncio, VHT, anuncio, VHT, anuncio).
+# Separar selecao e reproducao permite testar a ordem e a unicidade sem audio real.
+def gh_selecionar_anuncios_com_vhts() =
   anuncios = gh_unique_paths(list.filter(
     fun (arquivo) -> string.length(arquivo) > 0,
     playlist.files(
@@ -81,18 +76,29 @@ def gh_bloco_anuncios_com_vhts() =
     )
   ))
   if list.length(anuncios) < 3 or list.length(vhts) < 2 then
-    log("GOSPEL HITS: ERRO - faltam institucionais ou VHTs para montar o bloco comercial")
-    source.fail()
+    []
   else
     anuncios_sorteados = list.prefix(3, list.shuffle(anuncios))
     vhts_sorteadas = list.prefix(2, list.shuffle(vhts))
-    midias = [
+    [
       list.hd(anuncios_sorteados),
       list.hd(vhts_sorteadas),
       list.hd(list.tl(anuncios_sorteados)),
       list.hd(list.tl(vhts_sorteadas)),
       list.hd(list.tl(list.tl(anuncios_sorteados)))
     ]
+  end
+end
+
+# Uma unica playlist.list finita pre-carrega as cinco faixas antes da execucao.
+def gh_bloco_anuncios_com_vhts() =
+  gh_once_counter := gh_once_counter() + 1
+  id_bloco = "gh_anuncios_vhts_bloco_" ^ string(gh_once_counter())
+  midias = gh_selecionar_anuncios_com_vhts()
+  if list.length(midias) != 5 then
+    log("GOSPEL HITS: ERRO - faltam 3 institucionais distintos ou 2 VHTs distintas")
+    source.fail()
+  else
     log("GOSPEL HITS: bloco comercial preparado com 3 institucionais e 2 VHTs sem repeticao")
     gh_source(
       azuracast.utilities.drop_metadata(
