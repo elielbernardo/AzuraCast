@@ -464,9 +464,8 @@ def gh_top_hits_ready() =
 end
 
 # The chart source contains 26 entries: 13 recorded VHTs and 13 songs.
-# append expects a callback returning a source. Use an explicit source type
-# and source.fail() only to inhibit an append when no extra track is required.
-def gh_top_hits_after_track(metadata) : source =
+# Keep the append callback return contract as a source in every branch.
+def gh_top_hits_after_track(metadata) =
   gh_top_hits_counter := gh_top_hits_counter() + 1
   if gh_top_hits_counter() == 16 then
     log("GOSPEL HITS: Top Hits chegou a seis musicas do ranking; iniciando intervalo comercial")
