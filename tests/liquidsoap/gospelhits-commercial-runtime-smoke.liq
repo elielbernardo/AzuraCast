@@ -15,6 +15,7 @@ test_vhts = playlist.files(
 )
 selected = gh_selecionar_anuncios_com_vhts()
 
+log("GOSPEL HITS DEBUG: ads=" ^ string(list.length(test_ads)) ^ ", unique_ads=" ^ string(list.length(gh_unique_paths(test_ads))) ^ ", vhts=" ^ string(list.length(test_vhts)) ^ ", unique_vhts=" ^ string(list.length(gh_unique_paths(test_vhts))))
 assert(list.length(gh_unique_paths(test_ads)) == 3)
 assert(list.length(gh_unique_paths(test_vhts)) == 2)
 assert(list.length(selected) == 5)
