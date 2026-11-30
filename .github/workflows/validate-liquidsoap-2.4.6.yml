@@ -185,6 +185,7 @@ jobs:
           timeout 60s docker run --rm \
             --volume "$GITHUB_WORKSPACE/tests/liquidsoap:/tests:ro" \
             --volume /tmp/gh-runtime-playlists:/var/azuracast/stations/gospelhits/playlists:ro \
+            --volume /tmp/gh-runtime-playlists:/tmp/gh-runtime-playlists:ro \
             --volume /tmp/gh-smoke-empty.m3u:/tmp/gh-smoke-empty.m3u:ro \
             --entrypoint liquidsoap \
             azuracast-liquidsoap-test:${GITHUB_SHA} \
