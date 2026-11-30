@@ -56,14 +56,14 @@ def uncommented(text: str) -> str:
 
 def function_block(text: str, name: str) -> str:
     clean = uncommented(text)
-    match = re.search(rf"(?m)^def\\s+{re.escape(name)}\\s*\\([^\\n]*\\)\\s*=", clean)
+    match = re.search(rf"(?m)^def\s+{re.escape(name)}\s*\([^\n]*\)\s*=", clean)
     if not match:
         raise AssertionError(f"Missing function: {name}")
 
     # Liquidsoap functions may contain nested if/end blocks. Match the function's
     # closing end instead of stopping at the first conditional end.
     depth = 1
-    for token in re.finditer(r"\\b(if|end)\\b", clean[match.end():]):
+    for token in re.finditer(r"\b(if|end)\b", clean[match.end():]):
         if token.group(1) == "if":
             depth += 1
         else:
@@ -197,7 +197,7 @@ class GospelHitsScheduleContract(unittest.TestCase):
         grade = assignment_block(self.schedule, "gh_grade_semanal")
         self.assertIn("({true}, gh_fechamento_diario)", grade)
         self.assertIn("radio = mksafe(gh_grade_semanal)", self.schedule)
-        self.assertNotIn('radio = fallback(\\n  id="gh_grade_com_rotacao_geral"', self.schedule)
+        self.assertNotIn("radio = fallback(", self.schedule)
 
     def test_program_announcements_follow_the_first_commercial_spot(self):
         entries = [
