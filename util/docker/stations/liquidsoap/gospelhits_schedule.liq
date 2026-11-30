@@ -49,13 +49,21 @@ end
 def gh_bloco_anuncios_com_vhts() =
   gh_once_counter := gh_once_counter() + 1
   id_bloco = "gh_anuncios_vhts_bloco_" ^ string(gh_once_counter())
+  # Use Liquidsoap's M3U parser: file.lines() returns raw lines and can
+  # mistakenly treat #EXTM3U / #EXTINF headers as playable audio paths.
   anuncios = list.filter(
-    fun (linha) -> string.length(linha) > 0,
-    file.lines(gh_playlist_dir ^ "playlist_compartilhado___comerciais___anuncios.m3u")
+    fun (arquivo) -> string.length(arquivo) > 0,
+    playlist.files(
+      mime_type="audio/x-mpegurl",
+      gh_playlist_dir ^ "playlist_compartilhado___comerciais___anuncios.m3u"
+    )
   )
   vhts = list.filter(
-    fun (linha) -> string.length(linha) > 0,
-    file.lines(gh_playlist_dir ^ "playlist_compartilhado___comerciais___vhts_entre_comerciais.m3u")
+    fun (arquivo) -> string.length(arquivo) > 0,
+    playlist.files(
+      mime_type="audio/x-mpegurl",
+      gh_playlist_dir ^ "playlist_compartilhado___comerciais___vhts_entre_comerciais.m3u"
+    )
   )
   if list.length(anuncios) < 3 or list.length(vhts) < 2 then
     log("GOSPEL HITS: ERRO - faltam institucionais ou VHTs para montar o bloco comercial")
