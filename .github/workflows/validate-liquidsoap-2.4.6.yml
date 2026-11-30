@@ -91,8 +91,7 @@ jobs:
 
           docker run --rm \
             --volume "$GITHUB_WORKSPACE/tests/liquidsoap:/tests:ro" \
-            --volume /tmp/gh-smoke-commercials.m3u:/tmp/gh-smoke-commercials.m3u:ro \
-            --volume /tmp/gh-smoke-jingles.m3u:/tmp/gh-smoke-jingles.m3u:ro \
+            --volume /tmp:/tmp:ro \
             --entrypoint liquidsoap \
             azuracast-liquidsoap-test:${GITHUB_SHA} \
             /tests/gospelhits-m3u-parser-smoke.liq
