@@ -176,6 +176,7 @@ jobs:
           write_m3u("playlist_compartilhado___comerciais___volta_de_bloco.m3u", [("Return", files["return.wav"])])
           write_m3u("playlist_break_top_hits.m3u", [("Top Hits Break", files["break.wav"])])
           write_m3u("playlist_volta_de_broco_top_hits.m3u", [("Top Hits Return", files["program-return.wav"])])
+          write_m3u("playlist_test_program_return.m3u", [("Program Return", files["program-return.wav"])])
           write_m3u("playlist_encerramento_top_hits.m3u", [("Top Hits Close", files["top-hits-close.wav"])])
           write_m3u("playlist_top_hits.m3u", [(f"Top Hits {i + 1}", path) for i, path in enumerate(top_hits)])
           write_m3u("gh_source_fail_stress.m3u", [("Stress", files["stress.wav"])] * 500)
@@ -190,9 +191,10 @@ jobs:
             /tests/gospelhits-commercial-runtime-smoke.liq 2>&1 | tee /tmp/gh-runtime-smoke.log
 
           grep -q "selection order and uniqueness passed" /tmp/gh-runtime-smoke.log
+          grep -q "program-specific return runtime passed: 8 tracks" /tmp/gh-runtime-smoke.log
           grep -q "Top Hits runtime cycle passed: 36 tracks" /tmp/gh-runtime-smoke.log
           grep -q "source.fail stress passed: 500 tracks" /tmp/gh-runtime-smoke.log
-          grep -q "runtime smoke passed: 36 Top Hits/commercial tracks + 500 source.fail stress tracks" /tmp/gh-runtime-smoke.log
+          grep -q "runtime smoke passed: 8 program-return + 36 Top Hits/commercial + 500 source.fail stress tracks" /tmp/gh-runtime-smoke.log
           if grep -qiE "possible source leak|There are currently [0-9]+ sources" /tmp/gh-runtime-smoke.log; then
             echo "Liquidsoap reported a possible source leak during the stress test."
             exit 1
