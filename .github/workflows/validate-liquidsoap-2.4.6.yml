@@ -69,6 +69,34 @@ jobs:
             azuracast-liquidsoap-test:${GITHUB_SHA} \
             -ec 'php -l /tmp/SongHistoryRepository.php && php -l /tmp/UpdateTopHitsPlaylistTask.php'
 
+      - name: Runtime-test Liquidsoap M3U commercial playlist parsing
+        run: |
+          cat > /tmp/gh-smoke-commercials.m3u <<'EOF'
+          #EXTM3U
+          #EXTINF:30,Spot 1
+          /tmp/gh-smoke-ad-1.mp3
+          #EXTINF:30,Spot 2
+          /tmp/gh-smoke-ad-2.mp3
+          #EXTINF:30,Spot 3
+          /tmp/gh-smoke-ad-3.mp3
+          EOF
+          cat > /tmp/gh-smoke-jingles.m3u <<'EOF'
+          #EXTM3U
+          #EXTINF:5,Jingle 1
+          /tmp/gh-smoke-jingle-1.mp3
+          #EXTINF:5,Jingle 2
+          /tmp/gh-smoke-jingle-2.mp3
+          EOF
+          touch /tmp/gh-smoke-ad-{1,2,3}.mp3 /tmp/gh-smoke-jingle-{1,2}.mp3
+
+          docker run --rm \
+            --volume "$GITHUB_WORKSPACE/tests/liquidsoap:/tests:ro" \
+            --volume /tmp/gh-smoke-commercials.m3u:/tmp/gh-smoke-commercials.m3u:ro \
+            --volume /tmp/gh-smoke-jingles.m3u:/tmp/gh-smoke-jingles.m3u:ro \
+            --entrypoint liquidsoap \
+            azuracast-liquidsoap-test:${GITHUB_SHA} \
+            /tests/gospelhits-m3u-parser-smoke.liq
+
       - name: Type-check isolated Gospel Hits weekly schedule
         run: |
           docker run --rm \
