@@ -24,8 +24,8 @@ jingles = playlist.files(
   "/tmp/gh-smoke-jingles.m3u"
 )
 
-unique_ads = gh_unique_paths(ads @ [list.hd(ads)])
-unique_jingles = gh_unique_paths(jingles @ [list.hd(jingles)])
+unique_ads = gh_unique_paths(list.append(ads, [list.hd(ads)]))
+unique_jingles = gh_unique_paths(list.append(jingles, [list.hd(jingles)]))
 
 assert(list.length(ads) == 3)
 assert(list.length(jingles) == 2)
