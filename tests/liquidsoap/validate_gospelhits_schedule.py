@@ -56,13 +56,22 @@ def uncommented(text: str) -> str:
 
 def function_block(text: str, name: str) -> str:
     clean = uncommented(text)
-    match = re.search(rf"(?m)^def\s+{re.escape(name)}\s*\([^\n]*\)\s*=", clean)
+    match = re.search(rf"(?m)^def\\s+{re.escape(name)}\\s*\\([^\\n]*\\)\\s*=", clean)
     if not match:
         raise AssertionError(f"Missing function: {name}")
-    end = re.search(r"(?m)^end\s*$", clean[match.end():])
-    if not end:
-        raise AssertionError(f"Unterminated function: {name}")
-    return clean[match.start():match.end() + end.end()]
+
+    # Liquidsoap functions may contain nested if/end blocks. Match the function's
+    # closing end instead of stopping at the first conditional end.
+    depth = 1
+    for token in re.finditer(r"\\b(if|end)\\b", clean[match.end():]):
+        if token.group(1) == "if":
+            depth += 1
+        else:
+            depth -= 1
+            if depth == 0:
+                return clean[match.start():match.end() + token.end()]
+
+    raise AssertionError(f"Unterminated function: {name}")
 
 def assignment_block(text: str, name: str) -> str:
     clean = uncommented(text)
@@ -114,15 +123,29 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn("playlist(", body)
         self.assertIn("azuracast.utilities.drop_metadata(", body)
 
-    def test_commercial_block_is_a_finite_sequence(self):
+    def test_commercial_ads_are_unique_and_interleaved_with_two_distinct_jingles(self):
+        body = function_block(self.schedule, "gh_bloco_anuncios_com_vhts")
+        self.assertIn("file.lines(", body)
+        self.assertIn("list.shuffle(anuncios)", body)
+        self.assertIn("list.shuffle(vhts)", body)
+        self.assertIn("list.prefix(3", body)
+        self.assertIn("list.prefix(2", body)
+        self.assertIn("playlist.list(", body)
+        self.assertIn('mode="normal"', body)
+        self.assertIn("loop=false", body)
+        self.assertIn("prefetch=5", body)
+        self.assertIn("source.fail()", body)
+
+    def test_commercial_block_is_one_finite_sequence_with_guaranteed_return(self):
         body = function_block(self.schedule, "gh_bloco_comercial_finito")
-        self.assertEqual(body.count("sequence("), 2)
-        self.assertIn("merge=true", body)
-        self.assertEqual(body.count('gh_once_m3u("playlist_compartilhado___comerciais___anuncios.m3u"'), 6)
-        self.assertEqual(body.count('gh_once_m3u("playlist_compartilhado___comerciais___vhts_entre_comerciais.m3u"'), 4)
+        self.assertEqual(body.count("sequence("), 1)
+        self.assertIn("merge=false", body)
+        self.assertIn("single_track=false", body)
+        self.assertIn("gh_bloco_anuncios_com_vhts()", body)
+        self.assertIn('gh_once_m3u("playlist_compartilhado___comerciais___saida_de_bloco.m3u", "normal")', body)
+        self.assertIn('gh_once_m3u("playlist_compartilhado___comerciais___volta_de_bloco.m3u", "normal")', body)
         self.assertIn('gh_once_m3u(arquivo_break, "normal")', body)
         self.assertIn('gh_once_m3u(arquivo_retorno, "normal")', body)
-        self.assertEqual(body.count('gh_once_m3u("playlist_compartilhado___comerciais___vhts_entre_comerciais.m3u", "normal")'), 4)
 
     def test_sixth_music_goes_directly_to_commercial_without_bridge(self):
         body = function_block(self.schedule, "gh_append_callback")
@@ -169,6 +192,12 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn("gh_musica_com_ponte_e_comercial(", body)
         self.assertIn("radio", body)
         self.assertIn('""', body)
+
+    def test_schedule_does_not_fall_back_to_autodj_during_a_program_or_ad_block(self):
+        grade = assignment_block(self.schedule, "gh_grade_semanal")
+        self.assertIn("({true}, gh_fechamento_diario)", grade)
+        self.assertIn("radio = mksafe(gh_grade_semanal)", self.schedule)
+        self.assertNotIn('radio = fallback(\\n  id="gh_grade_com_rotacao_geral"', self.schedule)
 
     def test_program_announcements_follow_the_first_commercial_spot(self):
         entries = [
