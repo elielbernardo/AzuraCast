@@ -134,7 +134,8 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn('mode="normal"', body)
         self.assertIn("loop=false", body)
         self.assertIn("prefetch=5", body)
-        self.assertIn('id="gh_anuncios_vhts_bloco_"', body)
+        self.assertIn('id_bloco = "gh_anuncios_vhts_bloco_"', body)
+        self.assertIn("id=id_bloco", body)
         self.assertIn("string(gh_once_counter())", body)
         self.assertIn("source.fail()", body)
 
