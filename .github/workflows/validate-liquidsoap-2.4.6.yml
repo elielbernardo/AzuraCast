@@ -8,6 +8,7 @@ on:
       - fix/gospelhits-playlist-source-types
       - fix/gospelhits-commercial-rotation-20261128
       - fix/gospelhits-finite-commercial-block-20261129
+      - fix/gospelhits-sequence-unique-ads-20261129
   workflow_dispatch:
 
 permissions:
