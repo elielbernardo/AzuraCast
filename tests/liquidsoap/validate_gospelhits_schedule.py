@@ -125,7 +125,9 @@ class GospelHitsScheduleContract(unittest.TestCase):
 
     def test_commercial_ads_are_unique_and_interleaved_with_two_distinct_jingles(self):
         body = function_block(self.schedule, "gh_bloco_anuncios_com_vhts")
-        self.assertIn("file.lines(", body)
+        self.assertIn("playlist.files(", body)
+        self.assertEqual(body.count('mime_type="audio/x-mpegurl"'), 2)
+        self.assertNotIn("file.lines(", body)
         self.assertIn("list.shuffle(anuncios)", body)
         self.assertIn("list.shuffle(vhts)", body)
         self.assertIn("list.prefix(3", body)
