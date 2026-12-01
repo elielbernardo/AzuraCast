@@ -74,6 +74,33 @@ end
 
 gh_top_hits_musical.on_track(synchronous=true, gh_top_hits_track_seen)
 
+
+# Reproduz a fonte nativa do AutoDJ e verifica que a rotacao geral nao
+# reentra na saida final da grade: a musica continua apos o bloco completo.
+general_rotation_base = playlist(
+  id="gh_general_rotation_base_smoke",
+  mime_type="audio/x-mpegurl",
+  mode="normal",
+  loop=false,
+  reload_mode="watch",
+  "/tmp/gh-general-rotation-base.m3u"
+)
+gh_general_rotation_smoke = gh_musica_com_ponte_e_comercial(
+  "gh_general_rotation_smoke",
+  general_rotation_base,
+  "playlist_empty_bridge.m3u",
+  "",
+  ""
+)
+gh_general_rotation_seen = ref(0)
+def gh_general_rotation_track_seen(metadata) =
+  gh_general_rotation_seen := gh_general_rotation_seen() + 1
+  if gh_general_rotation_seen() == 7 then
+    log("GOSPEL HITS: general rotation AutoDJ continuity passed: 7 tracks.")
+  end
+end
+gh_general_rotation_smoke.on_track(synchronous=true, gh_general_rotation_track_seen)
+
 # Stress the documented append/source.fail pattern for 500 source tracks.
 gh_source_fail_stress = append(
   id="gh_source_fail_stress",
@@ -106,15 +133,15 @@ gh_runtime_source = sequence(
   id="gh_commercial_and_top_hits_runtime_smoke",
   merge=false,
   single_track=false,
-  [gh_program_return_smoke, gh_top_hits_musical, gh_source_fail_stress]
+  [gh_program_return_smoke, gh_top_hits_musical, gh_general_rotation_smoke, gh_source_fail_stress]
 )
 
 gh_runtime_track_count = ref(0)
 
 def gh_runtime_track_seen(metadata) =
   gh_runtime_track_count := gh_runtime_track_count() + 1
-  if gh_runtime_track_count() == 544 then
-    log("GOSPEL HITS: runtime smoke passed: 8 program-return + 36 Top Hits/commercial + 500 source.fail stress tracks.")
+  if gh_runtime_track_count() == 551 then
+    log("GOSPEL HITS: runtime smoke passed: 8 program-return + 36 Top Hits/commercial + 7 general-rotation + 500 source.fail stress tracks.")
     shutdown()
   end
 end
