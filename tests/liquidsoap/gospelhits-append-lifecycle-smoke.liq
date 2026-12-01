@@ -2,18 +2,25 @@
 # This keeps the source graph small so clock.leak_warning remains meaningful.
 settings.request.leak_warning := 1000
 
+def gh_source(s) =
+  let {audio=gh_audio, metadata=gh_metadata, track_marks=gh_track_marks} = source.tracks(s)
+  source({audio=gh_audio, metadata=gh_metadata, track_marks=gh_track_marks})
+end
+
 gh_append_noop = source.fail()
 
 gh_append_lifecycle_stress = append(
   id="gh_append_lifecycle_stress",
   merge=false,
-  playlist(
-    id="gh_append_lifecycle_stress_playlist",
+  gh_source(
+    playlist(
+      id="gh_append_lifecycle_stress_playlist",
     mime_type="audio/x-mpegurl",
     mode="normal",
     loop=false,
     reload_mode="watch",
-    "/var/azuracast/stations/gospelhits/playlists/gh_source_fail_stress.m3u"
+      "/var/azuracast/stations/gospelhits/playlists/gh_source_fail_stress.m3u"
+    )
   ),
   fun (_) -> gh_append_noop
 )
