@@ -617,9 +617,9 @@ gh_programa_top_hits = sequence(
   ]
 )
 
-# Preserva uma referencia explicita para a fonte AutoDJ composta pelo
-# AzuraCast antes da inclusao desta grade. A rotacao geral consome essa fonte
-# como base musical e aplica append() sem criar uma segunda rotacao de playlists.
+# A Rotacao Geral e Advanced: o AutoDJ nao a seleciona automaticamente.
+# O AzuraCast expoe sua playlist gerenciada como playlist_rotacao_geral;
+# a grade a consome somente fora das janelas de programas especiais.
 gh_autodj_rotacao_geral = playlist_rotacao_geral
 
 gh_rotacao_geral = gh_musica_com_ponte_e_comercial(
