@@ -82,11 +82,9 @@ def gh_top_hits_track_seen(metadata) =
   if gh_top_hits_track_count() == 36 then
     log("GOSPEL HITS: Top Hits runtime cycle passed: 36 tracks.")
   end
-
 end
 
 gh_top_hits_musical.on_track(synchronous=true, gh_top_hits_track_seen)
-
 
 # Reproduz a fonte nativa do AutoDJ e verifica que a rotacao geral nao
 # reentra na saida final da grade: a musica continua apos o bloco completo.
@@ -113,7 +111,8 @@ gh_entry_program_files = ref([])
 def gh_entry_program_track_seen(metadata) =
   gh_entry_program_seen := gh_entry_program_seen() + 1
   file_parts = string.split(separator="/", metadata["filename"])
-  track_file = list.hd(list.reverse(file_parts))
+  # Liquidsoap 2.4.6 has no list.reverse(); read the final path segment directly.
+  track_file = list.nth(file_parts, list.length(file_parts) - 1)
   gh_entry_program_files := list.append(gh_entry_program_files(), [track_file])
   log("GOSPEL HITS DEBUG ENTRY TRACK " ^ string(gh_entry_program_seen()) ^ ": " ^ track_file)
   if gh_entry_program_seen() == 10 then
