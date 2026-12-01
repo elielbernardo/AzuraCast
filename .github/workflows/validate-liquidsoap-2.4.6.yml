@@ -164,7 +164,7 @@ jobs:
           def write_m3u(name, entries):
               lines = ["#EXTM3U"]
               for label, path in entries:
-                  lines.extend([f"#EXTINF:1,{label}", path])
+                  lines.extend([f"#EXTINF:0.05,{label}", path])
               (root / name).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
           write_m3u("entry-exit.m3u", [("Entry Exit", files["exit.wav"])])
