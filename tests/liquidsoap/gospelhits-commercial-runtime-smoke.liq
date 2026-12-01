@@ -1,4 +1,7 @@
 # Runtime test against the exact versioned schedule loaded by the existing smoke harness.
+# The full weekly graph has a known static source baseline above Liquidsoap's default threshold.
+# Keep the warning enabled, but above that baseline; the isolated stress test uses the default.
+settings.clock.leak_warning := 500
 %include "/tests/gospelhits-schedule-smoke.liq"
 
 def gh_test_contains(value, values) =
@@ -106,10 +109,27 @@ gh_entry_program_smoke = sequence(
   [gh_entrada_classic_hits, once(playlist_classic_hits)]
 )
 gh_entry_program_seen = ref(0)
+gh_entry_program_titles = ref([])
 def gh_entry_program_track_seen(metadata) =
   gh_entry_program_seen := gh_entry_program_seen() + 1
+  gh_entry_program_titles := list.append(gh_entry_program_titles(), [metadata["title"]])
   if gh_entry_program_seen() == 10 then
-    log("GOSPEL HITS: special-program entrance and opening runtime passed: 10 tracks.")
+    titles = gh_entry_program_titles()
+    assert(list.nth(titles, 0) == "Entry Exit")
+    assert(gh_test_contains(list.nth(titles, 1), ["Entry Ad 1", "Entry Ad 2", "Entry Ad 3"]))
+    assert(gh_test_contains(list.nth(titles, 2), ["Entry Ad 1", "Entry Ad 2", "Entry Ad 3"]))
+    assert(gh_test_contains(list.nth(titles, 3), ["Entry Ad 1", "Entry Ad 2", "Entry Ad 3"]))
+    assert(list.nth(titles, 1) != list.nth(titles, 2))
+    assert(list.nth(titles, 1) != list.nth(titles, 3))
+    assert(list.nth(titles, 2) != list.nth(titles, 3))
+    assert(list.nth(titles, 4) == "Classic Hits Announcement")
+    assert(gh_test_contains(list.nth(titles, 5), ["Entry VHT 1", "Entry VHT 2"]))
+    assert(gh_test_contains(list.nth(titles, 6), ["Entry VHT 1", "Entry VHT 2"]))
+    assert(list.nth(titles, 5) != list.nth(titles, 6))
+    assert(list.nth(titles, 7) == "Entry Return")
+    assert(list.nth(titles, 8) == "Classic Hits Opening")
+    assert(list.nth(titles, 9) == "Classic Hits First Music")
+    log("GOSPEL HITS: special-program entrance order and opening runtime passed: exit, 3 unique ads, announcement, 2 unique VHTs, return, opening, first music.")
   end
 end
 gh_entry_program_smoke.on_track(synchronous=true, gh_entry_program_track_seen)
