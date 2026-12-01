@@ -14,7 +14,7 @@ playlist_gospel_rock = playlist("/tmp/gh-smoke-empty.m3u")
 playlist_pop_hits = playlist("/tmp/gh-smoke-empty.m3u")
 playlist_ultimo_volume = playlist("/tmp/gh-smoke-empty.m3u")
 playlist_gospel_club = playlist("/tmp/gh-smoke-empty.m3u")
-playlist_rotacao_geral = playlist("/tmp/gh-general-rotation-base.m3u")
+playlist_rotacao_geral = playlist("/tmp/gh-runtime-playlists/gh-general-rotation-base.m3u")
 
 # Top Hits native playlists and program jingles used by the custom schedule.
 playlist_top_hits = playlist("/tmp/gh-smoke-empty.m3u")
