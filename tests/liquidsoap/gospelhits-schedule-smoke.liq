@@ -6,7 +6,7 @@ let azuracast = ()
 %include "/var/azuracast/liquidsoap/utilities.liq"
 
 playlist_super_sequencia = playlist("/tmp/gh-smoke-empty.m3u")
-playlist_classic_hits = playlist("/tmp/gh-smoke-empty.m3u")
+playlist_classic_hits = playlist("/tmp/gh-runtime-playlists/classic-music.m3u")
 playlist_gospel_beats = playlist("/tmp/gh-smoke-empty.m3u")
 playlist_conexao_hits = playlist("/tmp/gh-smoke-empty.m3u")
 playlist_hits_brasil = playlist("/tmp/gh-smoke-empty.m3u")
@@ -14,6 +14,7 @@ playlist_gospel_rock = playlist("/tmp/gh-smoke-empty.m3u")
 playlist_pop_hits = playlist("/tmp/gh-smoke-empty.m3u")
 playlist_ultimo_volume = playlist("/tmp/gh-smoke-empty.m3u")
 playlist_gospel_club = playlist("/tmp/gh-smoke-empty.m3u")
+playlist_rotacao_geral = playlist("/tmp/gh-general-rotation-base.m3u")
 
 # Top Hits native playlists and program jingles used by the custom schedule.
 playlist_top_hits = playlist("/tmp/gh-smoke-empty.m3u")
@@ -24,10 +25,10 @@ playlist_volta_de_broco_top_hits = azuracast.utilities.drop_metadata(playlist("/
 playlist_encerramento_top_hits = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
 playlist_vinhetas_pontes_28rotacao_geral29 = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
 
-playlist_compartilhado___comerciais___saida_de_bloco = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_compartilhado___comerciais___anuncios = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_compartilhado___comerciais___vhts_entre_comerciais = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_compartilhado___comerciais___volta_de_bloco = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
+playlist_compartilhado___comerciais___saida_de_bloco = azuracast.utilities.drop_metadata(playlist("/tmp/gh-runtime-playlists/entry-exit.m3u"))
+playlist_compartilhado___comerciais___anuncios = azuracast.utilities.drop_metadata(playlist("/tmp/gh-runtime-playlists/entry-ads.m3u"))
+playlist_compartilhado___comerciais___vhts_entre_comerciais = azuracast.utilities.drop_metadata(playlist("/tmp/gh-runtime-playlists/entry-vhts.m3u"))
+playlist_compartilhado___comerciais___volta_de_bloco = azuracast.utilities.drop_metadata(playlist("/tmp/gh-runtime-playlists/entry-return.m3u"))
 playlist_vinhetas___classic_hits___05___encerramento = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
 playlist_vinhetas___super_sequencia___05___encerramento = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
 playlist_vinhetas___gospel_beats___05___encerramento = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
@@ -40,8 +41,8 @@ playlist_vinhetas___gospel_club___05___encerramento = azuracast.utilities.drop_m
 
 playlist_vinhetas___super_sequencia___01___abertura = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
 playlist_vinhetas___super_sequencia___02___avisos = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___classic_hits___01___abertura = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___classic_hits___02___avisos = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
+playlist_vinhetas___classic_hits___01___abertura = azuracast.utilities.drop_metadata(playlist("/tmp/gh-runtime-playlists/entry-opening.m3u"))
+playlist_vinhetas___classic_hits___02___avisos = azuracast.utilities.drop_metadata(playlist("/tmp/gh-runtime-playlists/entry-announcement.m3u"))
 playlist_vinhetas___gospel_beats___01___abertura = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
 playlist_vinhetas___gospel_beats___02___avisos = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
 playlist_vinhetas___conexao_hits___01___abertura = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
