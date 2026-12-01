@@ -49,14 +49,9 @@ def gh_path_key(arquivo) =
   # playlist.files() pode devolver o caminho anotado como:
   # annotate:extinf_duration="...",song="Titulo":/caminho/arquivo.mp3
   # A chave de unicidade deve ser o caminho real, nao os metadados variaveis.
-  let (prefixo, restante) = string.split.first(separator=":", arquivo)
-  if prefixo == "annotate" then
-    partes = string.split(separator=":", restante)
-    if list.length(partes) > 0 then
-      list.nth(partes, list.length(partes) - 1)
-    else
-      arquivo
-    end
+  partes = string.split(separator=":", arquivo)
+  if list.length(partes) > 1 and list.hd(partes) == "annotate" then
+    list.nth(partes, list.length(partes) - 1)
   else
     arquivo
   end
