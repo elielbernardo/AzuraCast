@@ -609,11 +609,14 @@ gh_programa_top_hits = sequence(
   ]
 )
 
-# A rotacao geral usa a mesma regra dos programas: ponte apos as cinco
-# primeiras musicas; a sexta segue diretamente para o bloco comercial.
+# Preserva uma referencia explicita para a fonte AutoDJ composta pelo
+# AzuraCast antes da inclusao desta grade. A rotacao geral consome essa fonte
+# como base musical e aplica append() sem criar uma segunda rotacao de playlists.
+gh_autodj_rotacao_geral = radio
+
 gh_rotacao_geral = gh_musica_com_ponte_e_comercial(
   "gh_rotacao_geral",
-  radio,
+  gh_autodj_rotacao_geral,
   "playlist_vinhetas_pontes_28rotacao_geral29.m3u",
   "",
   ""
