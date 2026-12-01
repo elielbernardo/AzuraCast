@@ -112,9 +112,12 @@ gh_entry_program_seen = ref(0)
 gh_entry_program_titles = ref([])
 def gh_entry_program_track_seen(metadata) =
   gh_entry_program_seen := gh_entry_program_seen() + 1
-  gh_entry_program_titles := list.append(gh_entry_program_titles(), [metadata["song"]])
+  track_title = if metadata["song"] != "" then metadata["song"] else metadata["title"] end
+  gh_entry_program_titles := list.append(gh_entry_program_titles(), [track_title])
+  log("GOSPEL HITS DEBUG ENTRY TRACK " ^ string(gh_entry_program_seen()) ^ ": " ^ string(metadata))
   if gh_entry_program_seen() == 10 then
     titles = gh_entry_program_titles()
+    log("GOSPEL HITS DEBUG ENTRY TITLES: " ^ string(titles))
     assert(list.nth(titles, 0) == "Entry Exit")
     assert(gh_test_contains(list.nth(titles, 1), ["Entry Ad 1", "Entry Ad 2", "Entry Ad 3"]))
     assert(gh_test_contains(list.nth(titles, 2), ["Entry Ad 1", "Entry Ad 2", "Entry Ad 3"]))
