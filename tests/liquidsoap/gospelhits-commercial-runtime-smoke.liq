@@ -116,11 +116,11 @@ gh_entry_program_smoke.on_track(synchronous=true, gh_entry_program_track_seen)
 
 # Stress the append callback's null/no-extra-source path for 500 tracks.
 gh_append_null_stress = append(
-  id="gh_source_fail_stress",
+  id="gh_append_null_stress",
   merge=false,
   gh_source(
     playlist(
-      id="gh_source_fail_stress_playlist",
+      id="gh_append_null_stress_playlist",
       mime_type="audio/x-mpegurl",
       mode="normal",
       loop=false,
