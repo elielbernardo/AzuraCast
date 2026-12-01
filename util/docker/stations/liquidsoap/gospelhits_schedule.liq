@@ -45,14 +45,33 @@ end
 
 # Remove caminhos repetidos antes do sorteio. A selecao por posicao, sozinha,
 # nao impediria repetir a mesma midia se ela aparecesse duas vezes no M3U.
+def gh_path_key(arquivo) =
+  # playlist.files() pode devolver o caminho anotado como:
+  # annotate:extinf_duration="...",song="Titulo":/caminho/arquivo.mp3
+  # A chave de unicidade deve ser o caminho real, nao os metadados variaveis.
+  prefixo = "annotate:"
+  if string.starts_with(prefixo, arquivo) then
+    partes = string.split(separator=":", arquivo)
+    if list.length(partes) > 1 then
+      list.nth(partes, list.length(partes) - 1)
+    else
+      arquivo
+    end
+  else
+    arquivo
+  end
+end
+
 def gh_unique_paths(arquivos) =
   list.fold(
     fun (unicos, arquivo) ->
-      if list.exists(fun (existente) -> existente == arquivo, unicos) then
+      chave = gh_path_key(arquivo)
+      if list.exists(fun (existente) -> gh_path_key(existente) == chave, unicos) then
         unicos
       else
         list.append(unicos, [arquivo])
-      end,
+      end
+    end,
     [],
     arquivos
   )
