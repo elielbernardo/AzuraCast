@@ -125,8 +125,9 @@ class GospelHitsScheduleContract(unittest.TestCase):
 
     def test_commercial_ads_are_unique_and_interleaved_with_two_distinct_jingles(self):
         path_key = function_block(self.schedule, "gh_path_key")
-        self.assertIn('string.starts_with(prefixo, arquivo)', path_key)
-        self.assertIn('string.split(separator=":", arquivo)', path_key)
+        self.assertIn('string.split.first(separator=":", arquivo)', path_key)
+        self.assertIn('if prefixo == "annotate" then', path_key)
+        self.assertNotIn("string.starts_with", path_key)
         unique = function_block(self.schedule, "gh_unique_paths")
         self.assertIn("list.fold(", unique)
         self.assertIn("list.exists(", unique)
