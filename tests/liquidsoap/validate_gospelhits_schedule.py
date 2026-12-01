@@ -237,11 +237,16 @@ class GospelHitsScheduleContract(unittest.TestCase):
         program = assignment_block(self.schedule, "gh_programa_super_sequencia")
         self.assertIn("gh_super_sequencia_musical", program)
 
-    def test_general_rotation_uses_shared_finite_commercial_block(self):
+    def test_general_rotation_uses_original_autodj_source_and_shared_finite_block(self):
+        autodj = assignment_block(self.schedule, "gh_autodj_rotacao_geral")
+        self.assertEqual(autodj.strip(), "gh_autodj_rotacao_geral = radio")
         body = assignment_block(self.schedule, "gh_rotacao_geral")
         self.assertIn("gh_musica_com_ponte_e_comercial(", body)
-        self.assertIn("radio", body)
+        self.assertIn("gh_autodj_rotacao_geral", body)
         self.assertIn('""', body)
+        smoke = (ROOT / "tests/liquidsoap/gospelhits-commercial-runtime-smoke.liq").read_text(encoding="utf-8")
+        self.assertIn("gh_general_rotation_smoke", smoke)
+        self.assertIn("general rotation AutoDJ continuity passed: 7 tracks", smoke)
 
     def test_schedule_does_not_fall_back_to_autodj_during_a_program_or_ad_block(self):
         grade = assignment_block(self.schedule, "gh_grade_semanal")
