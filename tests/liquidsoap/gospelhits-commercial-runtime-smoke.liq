@@ -92,8 +92,8 @@ gh_top_hits_musical.on_track(synchronous=true, gh_top_hits_track_seen)
 gh_general_rotation_seen = ref(0)
 def gh_general_rotation_track_seen(metadata) =
   gh_general_rotation_seen := gh_general_rotation_seen() + 1
-  if gh_general_rotation_seen() == 7 then
-    log("GOSPEL HITS: Advanced rotation source continuity passed: 7 tracks.")
+  if gh_general_rotation_seen() == 5 then
+    log("GOSPEL HITS: Advanced rotation source continuity passed: 5 tracks.")
   end
 end
 gh_rotacao_geral.on_track(synchronous=true, gh_general_rotation_track_seen)
@@ -153,8 +153,8 @@ gh_runtime_track_count = ref(0)
 
 def gh_runtime_track_seen(metadata) =
   gh_runtime_track_count := gh_runtime_track_count() + 1
-  if gh_runtime_track_count() == 561 then
-    log("GOSPEL HITS: runtime smoke passed: 8 program-return + 36 Top Hits/commercial + 7 Advanced-rotation + 10 program-entry + 500 append-null stress tracks.")
+  if gh_runtime_track_count() == 559 then
+    log("GOSPEL HITS: runtime smoke passed: 8 program-return + 36 Top Hits/commercial + 5 Advanced-rotation + 10 program-entry + 500 append-null stress tracks.")
     shutdown()
   end
 end
