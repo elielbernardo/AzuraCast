@@ -212,12 +212,27 @@ jobs:
           grep -q "selection order and uniqueness passed" /tmp/gh-runtime-smoke.log
           grep -q "program-specific return runtime passed: 8 tracks" /tmp/gh-runtime-smoke.log
           grep -q "Top Hits runtime cycle passed: 36 tracks" /tmp/gh-runtime-smoke.log
-          grep -q "shared no-append source stress passed: 500 tracks" /tmp/gh-runtime-smoke.log
           grep -q "Advanced rotation source continuity passed: 5 tracks" /tmp/gh-runtime-smoke.log
-          grep -q "special-program entrance and opening runtime passed: 10 tracks" /tmp/gh-runtime-smoke.log
-          grep -q "runtime smoke passed: 8 program-return + 36 Top Hits/commercial + 5 Advanced-rotation + 10 program-entry + 500 shared-noop stress tracks" /tmp/gh-runtime-smoke.log
+          grep -q "special-program entrance order and opening runtime passed: exit, 3 unique ads, announcement, 2 unique VHTs, return, opening, first music" /tmp/gh-runtime-smoke.log
+          grep -q "runtime smoke passed: 8 program-return + 36 Top Hits/commercial + 5 Advanced-rotation + 10 program-entry tracks" /tmp/gh-runtime-smoke.log
           if grep -qiE "possible source leak|There are currently [0-9]+ sources" /tmp/gh-runtime-smoke.log; then
             echo "Liquidsoap reported a possible source leak during the stress test."
+            exit 1
+          fi
+
+      - name: Stress-test shared no-append source in isolation
+        run: |
+          set -euo pipefail
+          timeout 60s docker run --rm \
+            --volume "$GITHUB_WORKSPACE/tests/liquidsoap:/tests:ro" \
+            --volume /tmp/gh-runtime-playlists:/var/azuracast/stations/gospelhits/playlists:ro \
+            --entrypoint liquidsoap \
+            azuracast-liquidsoap-test:${GITHUB_SHA} \
+            /tests/gospelhits-append-lifecycle-smoke.liq 2>&1 | tee /tmp/gh-append-lifecycle.log
+
+          grep -q "isolated shared no-append lifecycle passed: 500 callbacks" /tmp/gh-append-lifecycle.log
+          if grep -qiE "possible source leak|There are currently [0-9]+ sources" /tmp/gh-append-lifecycle.log; then
+            echo "Liquidsoap reported a source leak in the isolated append lifecycle test."
             exit 1
           fi
 
