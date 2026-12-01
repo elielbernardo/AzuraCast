@@ -324,7 +324,8 @@ gh_gospel_club = gh_musica_com_ponte_e_comercial(
 # Cada aviso toca imediatamente apos o primeiro anuncio do bloco.
 gh_entrada_super_sequencia = sequence(
   id="gh_entrada_super_sequencia",
-  merge=true,
+  merge=false,
+  single_track=false,
   [
     once(playlist_compartilhado___comerciais___saida_de_bloco),
     once(playlist_compartilhado___comerciais___anuncios),
@@ -340,7 +341,8 @@ gh_entrada_super_sequencia = sequence(
 
 gh_entrada_classic_hits = sequence(
   id="gh_entrada_classic_hits",
-  merge=true,
+  merge=false,
+  single_track=false,
   [
     # Super Sequencia termina sem BREAK/RETORNO proprios.
     # A transicao das 13h usa somente o bloco comercial compartilhado.
@@ -359,7 +361,8 @@ gh_entrada_classic_hits = sequence(
 
 gh_entrada_gospel_beats = sequence(
   id="gh_entrada_gospel_beats",
-  merge=true,
+  merge=false,
+  single_track=false,
   [
     once(playlist_vinhetas___classic_hits___05___encerramento),
     once(playlist_compartilhado___comerciais___saida_de_bloco),
@@ -376,7 +379,8 @@ gh_entrada_gospel_beats = sequence(
 
 gh_entrada_conexao_hits = sequence(
   id="gh_entrada_conexao_hits",
-  merge=true,
+  merge=false,
+  single_track=false,
   [
     once(playlist_vinhetas___gospel_beats___05___encerramento),
     once(playlist_compartilhado___comerciais___saida_de_bloco),
@@ -393,7 +397,8 @@ gh_entrada_conexao_hits = sequence(
 
 gh_entrada_hits_brasil = sequence(
   id="gh_entrada_hits_brasil",
-  merge=true,
+  merge=false,
+  single_track=false,
   [
     once(playlist_vinhetas___conexao_hits___05___encerramento),
     once(playlist_compartilhado___comerciais___saida_de_bloco),
@@ -410,7 +415,8 @@ gh_entrada_hits_brasil = sequence(
 
 gh_entrada_gospel_rock = sequence(
   id="gh_entrada_gospel_rock",
-  merge=true,
+  merge=false,
+  single_track=false,
   [
     once(playlist_vinhetas___conexao_hits___05___encerramento),
     once(playlist_compartilhado___comerciais___saida_de_bloco),
@@ -427,7 +433,8 @@ gh_entrada_gospel_rock = sequence(
 
 gh_entrada_pop_hits = sequence(
   id="gh_entrada_pop_hits",
-  merge=true,
+  merge=false,
+  single_track=false,
   [
     once(playlist_vinhetas___gospel_rock___05___encerramento),
     once(playlist_compartilhado___comerciais___saida_de_bloco),
@@ -444,7 +451,8 @@ gh_entrada_pop_hits = sequence(
 
 gh_entrada_ultimo_volume = sequence(
   id="gh_entrada_ultimo_volume",
-  merge=true,
+  merge=false,
+  single_track=false,
   [
     # 18h-21h e rotacao geral; nao ha encerramento da Conexao Hits aqui.
     once(playlist_compartilhado___comerciais___saida_de_bloco),
@@ -461,7 +469,8 @@ gh_entrada_ultimo_volume = sequence(
 
 gh_entrada_gospel_club = sequence(
   id="gh_entrada_gospel_club",
-  merge=true,
+  merge=false,
+  single_track=false,
   [
     # Na sexta-feira, 18h-21h e rotacao geral; nao ha programa anterior.
     once(playlist_compartilhado___comerciais___saida_de_bloco),
@@ -479,7 +488,8 @@ gh_entrada_gospel_club = sequence(
 # No sabado, o Gospel Club recebe o encerramento do Pop Hits.
 gh_entrada_gospel_club_sabado = sequence(
   id="gh_entrada_gospel_club_sabado",
-  merge=true,
+  merge=false,
+  single_track=false,
   [
     once(playlist_vinhetas___pop_hits___05___encerramento),
     once(playlist_compartilhado___comerciais___saida_de_bloco),
@@ -499,16 +509,16 @@ gh_super_sequencia_musical = gh_musica_com_ponte_sem_comercial(
   playlist_super_sequencia,
   "playlist_vhts__super_sequencia.m3u"
 )
-gh_programa_super_sequencia = sequence([gh_entrada_super_sequencia, gh_super_sequencia_musical])
-gh_programa_classic_hits = sequence([gh_entrada_classic_hits, gh_classic_hits])
-gh_programa_gospel_beats = sequence([gh_entrada_gospel_beats, gh_gospel_beats])
-gh_programa_conexao_hits = sequence([gh_entrada_conexao_hits, gh_conexao_hits])
-gh_programa_hits_brasil = sequence([gh_entrada_hits_brasil, gh_hits_brasil])
-gh_programa_gospel_rock = sequence([gh_entrada_gospel_rock, gh_gospel_rock])
-gh_programa_pop_hits = sequence([gh_entrada_pop_hits, gh_pop_hits])
-gh_programa_ultimo_volume = sequence([gh_entrada_ultimo_volume, gh_ultimo_volume])
-gh_programa_gospel_club = sequence([gh_entrada_gospel_club, gh_gospel_club])
-gh_programa_gospel_club_sabado = sequence([gh_entrada_gospel_club_sabado, gh_gospel_club])
+gh_programa_super_sequencia = sequence(single_track=false, [gh_entrada_super_sequencia, gh_super_sequencia_musical])
+gh_programa_classic_hits = sequence(single_track=false, [gh_entrada_classic_hits, gh_classic_hits])
+gh_programa_gospel_beats = sequence(single_track=false, [gh_entrada_gospel_beats, gh_gospel_beats])
+gh_programa_conexao_hits = sequence(single_track=false, [gh_entrada_conexao_hits, gh_conexao_hits])
+gh_programa_hits_brasil = sequence(single_track=false, [gh_entrada_hits_brasil, gh_hits_brasil])
+gh_programa_gospel_rock = sequence(single_track=false, [gh_entrada_gospel_rock, gh_gospel_rock])
+gh_programa_pop_hits = sequence(single_track=false, [gh_entrada_pop_hits, gh_pop_hits])
+gh_programa_ultimo_volume = sequence(single_track=false, [gh_entrada_ultimo_volume, gh_ultimo_volume])
+gh_programa_gospel_club = sequence(single_track=false, [gh_entrada_gospel_club, gh_gospel_club])
+gh_programa_gospel_club_sabado = sequence(single_track=false, [gh_entrada_gospel_club_sabado, gh_gospel_club])
 
 
 # Top Hits: 13 pares de vinheta + musica (10 posicoes e 3 destaques).
@@ -560,14 +570,15 @@ def gh_top_hits_after_track(metadata) =
       gh_top_hits_completed := true
       gh_top_hits_closing()
     else
-      source.fail()
+      null
     end
   end
 end
 
 gh_entrada_top_hits = sequence(
   id="gh_entrada_top_hits",
-  merge=true,
+  merge=false,
+  single_track=false,
   [
     gh_once_m3u("playlist_compartilhado___comerciais___saida_de_bloco.m3u", "normal"),
     gh_once_m3u("playlist_compartilhado___comerciais___anuncios.m3u", "random"),
@@ -599,6 +610,7 @@ gh_top_hits_musical = append(
 
 gh_programa_top_hits = sequence(
   id="gh_programa_top_hits",
+  single_track=false,
   [
     gh_entrada_top_hits,
     gh_top_hits_musical
@@ -608,7 +620,7 @@ gh_programa_top_hits = sequence(
 # Preserva uma referencia explicita para a fonte AutoDJ composta pelo
 # AzuraCast antes da inclusao desta grade. A rotacao geral consome essa fonte
 # como base musical e aplica append() sem criar uma segunda rotacao de playlists.
-gh_autodj_rotacao_geral = radio
+gh_autodj_rotacao_geral = playlist_rotacao_geral
 
 gh_rotacao_geral = gh_musica_com_ponte_e_comercial(
   "gh_rotacao_geral",
