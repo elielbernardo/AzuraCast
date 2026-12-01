@@ -65,8 +65,10 @@ end
 def gh_unique_paths(arquivos) =
   list.fold(
     fun (unicos, arquivo) ->
-      chave = gh_path_key(arquivo)
-      if list.exists(fun (existente) -> gh_path_key(existente) == chave, unicos) then
+      if list.exists(
+        fun (existente) -> gh_path_key(existente) == gh_path_key(arquivo),
+        unicos
+      ) then
         unicos
       else
         list.append(unicos, [arquivo])
