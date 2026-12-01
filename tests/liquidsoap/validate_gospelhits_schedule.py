@@ -124,9 +124,13 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn("azuracast.utilities.drop_metadata(", body)
 
     def test_commercial_ads_are_unique_and_interleaved_with_two_distinct_jingles(self):
+        path_key = function_block(self.schedule, "gh_path_key")
+        self.assertIn('string.starts_with(prefixo, arquivo)', path_key)
+        self.assertIn('string.split(separator=":", arquivo)', path_key)
         unique = function_block(self.schedule, "gh_unique_paths")
         self.assertIn("list.fold(", unique)
         self.assertIn("list.exists(", unique)
+        self.assertIn("gh_path_key(existente) == chave", unique)
         self.assertIn("list.append(unicos, [arquivo])", unique)
         selection = function_block(self.schedule, "gh_selecionar_anuncios_com_vhts")
         self.assertEqual(selection.count("gh_unique_paths(list.filter("), 2)
