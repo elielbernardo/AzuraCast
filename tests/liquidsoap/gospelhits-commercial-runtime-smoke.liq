@@ -15,6 +15,16 @@ test_vhts = playlist.files(
 )
 selected = gh_selecionar_anuncios_com_vhts()
 
+# Confirma a normalizacao do formato annotate: sem depender de starts_with.
+assert(
+  gh_path_key("annotate:extinf_duration=\"30\",song=\"Spot 1\":/tmp/gh-smoke-ad-1.mp3")
+  == "/tmp/gh-smoke-ad-1.mp3"
+)
+assert(
+  gh_path_key("/tmp/gh-smoke-ad-1.mp3")
+  == "/tmp/gh-smoke-ad-1.mp3"
+)
+
 log("GOSPEL HITS DEBUG: ads=" ^ string(list.length(test_ads)) ^ ", unique_ads=" ^ string(list.length(gh_unique_paths(test_ads))) ^ ", vhts=" ^ string(list.length(test_vhts)) ^ ", unique_vhts=" ^ string(list.length(gh_unique_paths(test_vhts))))
 list.iter(fun (item) -> log("GOSPEL HITS DEBUG AD PATH: " ^ item), test_ads)
 list.iter(fun (item) -> log("GOSPEL HITS DEBUG UNIQUE AD PATH: " ^ item), gh_unique_paths(test_ads))
