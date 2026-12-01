@@ -66,6 +66,7 @@ def gh_top_hits_track_seen(metadata) =
   if gh_top_hits_track_count() == 36 then
     log("GOSPEL HITS: Top Hits runtime cycle passed: 36 tracks.")
   end
+
 end
 
 gh_top_hits_musical.on_track(synchronous=true, gh_top_hits_track_seen)
