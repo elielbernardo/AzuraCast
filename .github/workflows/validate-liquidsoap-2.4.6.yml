@@ -212,10 +212,10 @@ jobs:
           grep -q "selection order and uniqueness passed" /tmp/gh-runtime-smoke.log
           grep -q "program-specific return runtime passed: 8 tracks" /tmp/gh-runtime-smoke.log
           grep -q "Top Hits runtime cycle passed: 36 tracks" /tmp/gh-runtime-smoke.log
-          grep -q "append null stress passed: 500 tracks" /tmp/gh-runtime-smoke.log
+          grep -q "shared no-append source stress passed: 500 tracks" /tmp/gh-runtime-smoke.log
           grep -q "Advanced rotation source continuity passed: 5 tracks" /tmp/gh-runtime-smoke.log
           grep -q "special-program entrance and opening runtime passed: 10 tracks" /tmp/gh-runtime-smoke.log
-          grep -q "runtime smoke passed: 8 program-return + 36 Top Hits/commercial + 5 Advanced-rotation + 10 program-entry + 500 append-null stress tracks" /tmp/gh-runtime-smoke.log
+          grep -q "runtime smoke passed: 8 program-return + 36 Top Hits/commercial + 5 Advanced-rotation + 10 program-entry + 500 shared-noop stress tracks" /tmp/gh-runtime-smoke.log
           if grep -qiE "possible source leak|There are currently [0-9]+ sources" /tmp/gh-runtime-smoke.log; then
             echo "Liquidsoap reported a possible source leak during the stress test."
             exit 1
