@@ -72,8 +72,7 @@ def gh_unique_paths(arquivos) =
         unicos
       else
         list.append(unicos, [arquivo])
-      end
-    end,
+      end,
     [],
     arquivos
   )
