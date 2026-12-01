@@ -240,7 +240,7 @@ class GospelHitsScheduleContract(unittest.TestCase):
         program = assignment_block(self.schedule, "gh_programa_super_sequencia")
         self.assertIn("gh_super_sequencia_musical", program)
 
-    def test_general_rotation_uses_original_autodj_source_and_shared_finite_block(self):
+    def test_general_rotation_uses_advanced_playlist_source_and_shared_finite_block(self):
         autodj = assignment_block(self.schedule, "gh_autodj_rotacao_geral")
         self.assertEqual(autodj.strip(), "gh_autodj_rotacao_geral = playlist_rotacao_geral")
         body = assignment_block(self.schedule, "gh_rotacao_geral")
@@ -248,7 +248,7 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn("gh_autodj_rotacao_geral", body)
         self.assertIn('""', body)
         smoke = (ROOT / "tests/liquidsoap/gospelhits-commercial-runtime-smoke.liq").read_text(encoding="utf-8")
-        self.assertIn("gh_general_rotation_smoke", smoke)
+        self.assertIn("gh_rotacao_geral", smoke)
         self.assertIn("Advanced rotation source continuity passed: 7 tracks", smoke)
 
     def test_program_entry_sources_are_fully_consumed_before_program_music(self):
