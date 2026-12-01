@@ -116,7 +116,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/gh-runtime-playlists
-          touch /tmp/gh-smoke-empty.m3u
+          touch /tmp/gh-smoke-empty.m3u /tmp/gh-general-rotation-base.m3u
 
           python3 - <<'PY'
           import math
@@ -174,6 +174,8 @@ jobs:
           ])
           write_m3u("playlist_compartilhado___comerciais___saida_de_bloco.m3u", [("Exit", files["exit.wav"])])
           write_m3u("playlist_compartilhado___comerciais___volta_de_bloco.m3u", [("Return", files["return.wav"])])
+          write_m3u("gh-general-rotation-base.m3u", [(f"AutoDJ Track {i + 1}", files["stress.wav"]) for i in range(7)])
+          write_m3u("playlist_empty_bridge.m3u", [])
           write_m3u("playlist_break_top_hits.m3u", [("Top Hits Break", files["break.wav"])])
           write_m3u("playlist_volta_de_broco_top_hits.m3u", [("Top Hits Return", files["program-return.wav"])])
           write_m3u("playlist_test_program_return.m3u", [("Program Return", files["program-return.wav"])])
@@ -195,7 +197,8 @@ jobs:
           grep -q "program-specific return runtime passed: 8 tracks" /tmp/gh-runtime-smoke.log
           grep -q "Top Hits runtime cycle passed: 36 tracks" /tmp/gh-runtime-smoke.log
           grep -q "source.fail stress passed: 500 tracks" /tmp/gh-runtime-smoke.log
-          grep -q "runtime smoke passed: 8 program-return + 36 Top Hits/commercial + 500 source.fail stress tracks" /tmp/gh-runtime-smoke.log
+          grep -q "general rotation AutoDJ continuity passed: 7 tracks" /tmp/gh-runtime-smoke.log
+          grep -q "runtime smoke passed: 8 program-return + 36 Top Hits/commercial + 7 general-rotation + 500 source.fail stress tracks" /tmp/gh-runtime-smoke.log
           if grep -qiE "possible source leak|There are currently [0-9]+ sources" /tmp/gh-runtime-smoke.log; then
             echo "Liquidsoap reported a possible source leak during the stress test."
             exit 1
