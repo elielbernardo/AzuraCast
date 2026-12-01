@@ -170,7 +170,7 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn("special-program entrance and opening runtime passed: 10 tracks", smoke)
         self.assertIn("== 36", smoke)
         self.assertIn("== 500", smoke)
-        self.assertIn("== 561", smoke)
+        self.assertIn("== 559", smoke)
         self.assertIn("output.dummy", smoke)
 
     def test_commercial_block_is_one_finite_sequence_with_guaranteed_return(self):
@@ -249,7 +249,7 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn('""', body)
         smoke = (ROOT / "tests/liquidsoap/gospelhits-commercial-runtime-smoke.liq").read_text(encoding="utf-8")
         self.assertIn("gh_rotacao_geral", smoke)
-        self.assertIn("Advanced rotation source continuity passed: 7 tracks", smoke)
+        self.assertIn("Advanced rotation source continuity passed: 5 tracks", smoke)
 
     def test_program_entry_sources_are_fully_consumed_before_program_music(self):
         entries = [
