@@ -23,6 +23,10 @@ end
 gh_playlist_dir = "/var/azuracast/stations/gospelhits/playlists/"
 gh_once_counter = ref(0)
 
+# Uma unica fonte falha compartilhada representa "nao anexar faixa".
+# Reutiliza-la evita criar centenas de source.fail() dinamicos por callback.
+gh_append_noop = source.fail()
+
 # Cria uma instancia nova de playlist a cada chamada, com ID exclusivo.
 def gh_once_m3u(nome, modo) =
   gh_once_counter := gh_once_counter() + 1
@@ -211,7 +215,11 @@ def gh_append_callback(contador, id_fluxo, arquivo_ponte, arquivo_break, arquivo
     log("GOSPEL HITS: bloco comercial direto apos a sexta musica em " ^ id_fluxo)
     gh_bloco_comercial_finito(arquivo_break, arquivo_retorno)
   else
-    gh_once_m3u(arquivo_ponte, "random")
+    if arquivo_ponte == "" then
+      gh_append_noop
+    else
+      gh_once_m3u(arquivo_ponte, "random")
+    end
   end
 end
 
@@ -570,7 +578,7 @@ def gh_top_hits_after_track(metadata) =
       gh_top_hits_completed := true
       gh_top_hits_closing()
     else
-      null
+      gh_append_noop
     end
   end
 end
