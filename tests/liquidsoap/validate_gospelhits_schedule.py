@@ -157,7 +157,7 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn("string(gh_once_counter())", body)
         self.assertIn("source.fail()", body)
 
-    def test_runtime_smoke_covers_top_hits_advanced_rotation_program_opening_and_append_stress(self):
+    def test_runtime_smoke_covers_top_hits_advanced_rotation_and_ordered_program_opening(self):
         smoke = (ROOT / "tests/liquidsoap/gospelhits-commercial-runtime-smoke.liq").read_text(encoding="utf-8")
         self.assertIn("gh_selecionar_anuncios_com_vhts()", smoke)
         self.assertIn("assert(list.length(selected) == 5)", smoke)
@@ -165,15 +165,22 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn("gh_program_return_track_seen", smoke)
         self.assertIn("== 8", smoke)
         self.assertIn("gh_top_hits_track_seen", smoke)
-        self.assertIn("gh_append_null_stress", smoke)
-        self.assertIn("gh_append_noop", smoke)
-        self.assertIn("shared no-append source stress passed: 500 tracks", smoke)
+        self.assertNotIn("gh_append_null_stress", smoke)
         self.assertIn("gh_entry_program_smoke", smoke)
-        self.assertIn("special-program entrance and opening runtime passed: 10 tracks", smoke)
+        self.assertIn("metadata[\"title\"]", smoke)
+        self.assertIn("Classic Hits Announcement", smoke)
+        self.assertIn("Classic Hits Opening", smoke)
+        self.assertIn("Classic Hits First Music", smoke)
         self.assertIn("== 36", smoke)
-        self.assertIn("== 500", smoke)
-        self.assertIn("== 559", smoke)
+        self.assertIn("== 59", smoke)
         self.assertIn("output.dummy", smoke)
+
+        stress = (ROOT / "tests/liquidsoap/gospelhits-append-lifecycle-smoke.liq").read_text(encoding="utf-8")
+        self.assertIn("gh_append_noop = source.fail()", stress)
+        self.assertIn("fun (_) -> gh_append_noop", stress)
+        self.assertIn("== 500", stress)
+        self.assertIn("isolated shared no-append lifecycle passed: 500 callbacks", stress)
+        self.assertIn("settings.request.leak_warning := 1000", stress)
 
     def test_commercial_block_is_one_finite_sequence_with_guaranteed_return(self):
         body = function_block(self.schedule, "gh_bloco_comercial_finito")
