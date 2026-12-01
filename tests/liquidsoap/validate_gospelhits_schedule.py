@@ -167,7 +167,7 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn("gh_top_hits_track_seen", smoke)
         self.assertNotIn("gh_append_null_stress", smoke)
         self.assertIn("gh_entry_program_smoke", smoke)
-        self.assertIn("metadata[\"title\"]", smoke)
+        self.assertIn("metadata[\"song\"]", smoke)
         self.assertIn("Classic Hits Announcement", smoke)
         self.assertIn("Classic Hits Opening", smoke)
         self.assertIn("Classic Hits First Music", smoke)
