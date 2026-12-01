@@ -112,7 +112,7 @@ gh_entry_program_seen = ref(0)
 gh_entry_program_titles = ref([])
 def gh_entry_program_track_seen(metadata) =
   gh_entry_program_seen := gh_entry_program_seen() + 1
-  gh_entry_program_titles := list.append(gh_entry_program_titles(), [metadata["title"]])
+  gh_entry_program_titles := list.append(gh_entry_program_titles(), [metadata["song"]])
   if gh_entry_program_seen() == 10 then
     titles = gh_entry_program_titles()
     assert(list.nth(titles, 0) == "Entry Exit")
