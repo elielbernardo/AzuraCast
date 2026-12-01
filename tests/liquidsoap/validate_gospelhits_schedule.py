@@ -125,13 +125,13 @@ class GospelHitsScheduleContract(unittest.TestCase):
 
     def test_commercial_ads_are_unique_and_interleaved_with_two_distinct_jingles(self):
         path_key = function_block(self.schedule, "gh_path_key")
-        self.assertIn('string.split.first(separator=":", arquivo)', path_key)
-        self.assertIn('if prefixo == "annotate" then', path_key)
+        self.assertIn('string.split(separator=":", arquivo)', path_key)
+        self.assertIn('list.hd(partes) == "annotate"', path_key)
         self.assertNotIn("string.starts_with", path_key)
         unique = function_block(self.schedule, "gh_unique_paths")
         self.assertIn("list.fold(", unique)
         self.assertIn("list.exists(", unique)
-        self.assertIn("gh_path_key(existente) == chave", unique)
+        self.assertIn("gh_path_key(existente) == gh_path_key(arquivo)", unique)
         self.assertIn("list.append(unicos, [arquivo])", unique)
         selection = function_block(self.schedule, "gh_selecionar_anuncios_com_vhts")
         self.assertEqual(selection.count("gh_unique_paths(list.filter("), 2)
@@ -157,7 +157,7 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn("string(gh_once_counter())", body)
         self.assertIn("source.fail()", body)
 
-    def test_runtime_smoke_covers_real_top_hits_cycle_and_source_fail_stress(self):
+    def test_runtime_smoke_covers_top_hits_advanced_rotation_program_opening_and_append_stress(self):
         smoke = (ROOT / "tests/liquidsoap/gospelhits-commercial-runtime-smoke.liq").read_text(encoding="utf-8")
         self.assertIn("gh_selecionar_anuncios_com_vhts()", smoke)
         self.assertIn("assert(list.length(selected) == 5)", smoke)
@@ -165,10 +165,12 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn("gh_program_return_track_seen", smoke)
         self.assertIn("== 8", smoke)
         self.assertIn("gh_top_hits_track_seen", smoke)
-        self.assertIn("gh_source_fail_stress", smoke)
+        self.assertIn("gh_append_null_stress", smoke)
+        self.assertIn("gh_entry_program_smoke", smoke)
+        self.assertIn("special-program entrance and opening runtime passed: 10 tracks", smoke)
         self.assertIn("== 36", smoke)
         self.assertIn("== 500", smoke)
-        self.assertIn("== 544", smoke)
+        self.assertIn("== 561", smoke)
         self.assertIn("output.dummy", smoke)
 
     def test_commercial_block_is_one_finite_sequence_with_guaranteed_return(self):
@@ -240,14 +242,31 @@ class GospelHitsScheduleContract(unittest.TestCase):
 
     def test_general_rotation_uses_original_autodj_source_and_shared_finite_block(self):
         autodj = assignment_block(self.schedule, "gh_autodj_rotacao_geral")
-        self.assertEqual(autodj.strip(), "gh_autodj_rotacao_geral = radio")
+        self.assertEqual(autodj.strip(), "gh_autodj_rotacao_geral = playlist_rotacao_geral")
         body = assignment_block(self.schedule, "gh_rotacao_geral")
         self.assertIn("gh_musica_com_ponte_e_comercial(", body)
         self.assertIn("gh_autodj_rotacao_geral", body)
         self.assertIn('""', body)
         smoke = (ROOT / "tests/liquidsoap/gospelhits-commercial-runtime-smoke.liq").read_text(encoding="utf-8")
         self.assertIn("gh_general_rotation_smoke", smoke)
-        self.assertIn("general rotation AutoDJ continuity passed: 7 tracks", smoke)
+        self.assertIn("Advanced rotation source continuity passed: 7 tracks", smoke)
+
+    def test_program_entry_sources_are_fully_consumed_before_program_music(self):
+        entries = [
+            "super_sequencia", "classic_hits", "gospel_beats", "conexao_hits",
+            "hits_brasil", "gospel_rock", "pop_hits", "ultimo_volume",
+            "gospel_club", "gospel_club_sabado", "top_hits",
+        ]
+        for name in entries:
+            with self.subTest(program=name):
+                entry = assignment_block(self.schedule, f"gh_entrada_{name}")
+                self.assertIn("merge=false", entry)
+                self.assertIn("single_track=false", entry)
+        for name in entries:
+            with self.subTest(program=name):
+                program = assignment_block(self.schedule, f"gh_programa_{name}")
+                self.assertIn("single_track=false", program)
+                self.assertIn(f"gh_entrada_{name}", program)
 
     def test_schedule_does_not_fall_back_to_autodj_during_a_program_or_ad_block(self):
         grade = assignment_block(self.schedule, "gh_grade_semanal")
@@ -277,8 +296,8 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn("gh_top_hits_counter() == 16", callback)
         self.assertIn("gh_top_hits_counter() >= 26", callback)
         self.assertIn("gh_bloco_comercial_finito(", callback)
-        self.assertIn("source.fail()", callback)
-        self.assertNotIn("\n      null\n", callback)
+        self.assertIn("null", callback)
+        self.assertNotIn("source.fail()", callback)
         self.assertNotIn("source.blank()", callback)
         self.assertIn('playlist_break_top_hits.m3u', callback)
         self.assertIn('playlist_volta_de_broco_top_hits.m3u', callback)
