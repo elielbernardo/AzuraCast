@@ -109,10 +109,12 @@ jobs:
                 : > "/var/azuracast/stations/gospelhits/playlists/$name"
               done
               : > /tmp/gh-smoke-empty.m3u
+              mkdir -p /tmp/gh-runtime-playlists
+              for name in classic-music.m3u entry-exit.m3u entry-ads.m3u entry-announcement.m3u entry-vhts.m3u entry-return.m3u entry-opening.m3u gh-general-rotation-base.m3u; do : > "/tmp/gh-runtime-playlists/$name"; done
               liquidsoap --check /tests/gospelhits-schedule-smoke.liq
             '
 
-      - name: Runtime-test commercial sequence, Top Hits, and source.fail lifecycle
+      - name: Runtime-test commercial sequence, Top Hits, program openings, and append lifecycle
         run: |
           set -euo pipefail
           mkdir -p /tmp/gh-runtime-playlists
@@ -148,6 +150,7 @@ jobs:
               ("program-return.wav", 390), ("top-hits-close.wav", 410),
               ("ad-1.wav", 430), ("ad-2.wav", 450), ("ad-3.wav", 470),
               ("jingle-1.wav", 490), ("jingle-2.wav", 510),
+              ("announcement.wav", 520), ("opening.wav", 525), ("classic-music.wav", 527),
               ("stress.wav", 530),
           ]:
               files[name] = make_wav(name, frequency)
@@ -164,6 +167,18 @@ jobs:
                   lines.extend([f"#EXTINF:1,{label}", path])
               (root / name).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
+          write_m3u("entry-exit.m3u", [("Entry Exit", files["exit.wav"])])
+          write_m3u("entry-ads.m3u", [
+              ("Entry Ad 1", files["ad-1.wav"]), ("Entry Ad 2", files["ad-2.wav"]),
+              ("Entry Ad 3", files["ad-3.wav"]),
+          ])
+          write_m3u("entry-announcement.m3u", [("Classic Hits Announcement", files["announcement.wav"])])
+          write_m3u("entry-vhts.m3u", [
+              ("Entry VHT 1", files["jingle-1.wav"]), ("Entry VHT 2", files["jingle-2.wav"]),
+          ])
+          write_m3u("entry-return.m3u", [("Entry Return", files["return.wav"])])
+          write_m3u("entry-opening.m3u", [("Classic Hits Opening", files["opening.wav"])])
+          write_m3u("classic-music.m3u", [("Classic Hits First Music", files["classic-music.wav"])])
           write_m3u("playlist_compartilhado___comerciais___anuncios.m3u", [
               ("Ad 1", files["ad-1.wav"]), ("Ad 2", files["ad-2.wav"]),
               ("Ad 3", files["ad-3.wav"]), ("Duplicate Ad 1", files["ad-1.wav"]),
@@ -196,9 +211,10 @@ jobs:
           grep -q "selection order and uniqueness passed" /tmp/gh-runtime-smoke.log
           grep -q "program-specific return runtime passed: 8 tracks" /tmp/gh-runtime-smoke.log
           grep -q "Top Hits runtime cycle passed: 36 tracks" /tmp/gh-runtime-smoke.log
-          grep -q "source.fail stress passed: 500 tracks" /tmp/gh-runtime-smoke.log
-          grep -q "general rotation AutoDJ continuity passed: 7 tracks" /tmp/gh-runtime-smoke.log
-          grep -q "runtime smoke passed: 8 program-return + 36 Top Hits/commercial + 7 general-rotation + 500 source.fail stress tracks" /tmp/gh-runtime-smoke.log
+          grep -q "append null stress passed: 500 tracks" /tmp/gh-runtime-smoke.log
+          grep -q "Advanced rotation source continuity passed: 7 tracks" /tmp/gh-runtime-smoke.log
+          grep -q "special-program entrance and opening runtime passed: 10 tracks" /tmp/gh-runtime-smoke.log
+          grep -q "runtime smoke passed: 8 program-return + 36 Top Hits/commercial + 7 Advanced-rotation + 10 program-entry + 500 append-null stress tracks" /tmp/gh-runtime-smoke.log
           if grep -qiE "possible source leak|There are currently [0-9]+ sources" /tmp/gh-runtime-smoke.log; then
             echo "Liquidsoap reported a possible source leak during the stress test."
             exit 1
