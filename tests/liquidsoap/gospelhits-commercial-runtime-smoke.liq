@@ -114,7 +114,7 @@ def gh_entry_program_track_seen(metadata) =
 end
 gh_entry_program_smoke.on_track(synchronous=true, gh_entry_program_track_seen)
 
-# Stress the append callback's null/no-extra-source path for 500 tracks.
+# Stress one reusable source.fail() across 500 append callbacks.
 gh_append_null_stress = append(
   id="gh_append_null_stress",
   merge=false,
@@ -128,7 +128,7 @@ gh_append_null_stress = append(
       "/var/azuracast/stations/gospelhits/playlists/gh_source_fail_stress.m3u"
     )
   ),
-  fun (_) -> null
+  fun (_) -> gh_append_noop
 )
 
 gh_append_null_stress_count = ref(0)
@@ -136,7 +136,7 @@ gh_append_null_stress_count = ref(0)
 def gh_append_null_stress_track_seen(metadata) =
   gh_append_null_stress_count := gh_append_null_stress_count() + 1
   if gh_append_null_stress_count() == 500 then
-    log("GOSPEL HITS: append null stress passed: 500 tracks.")
+    log("GOSPEL HITS: shared no-append source stress passed: 500 tracks.")
   end
 end
 
@@ -154,7 +154,7 @@ gh_runtime_track_count = ref(0)
 def gh_runtime_track_seen(metadata) =
   gh_runtime_track_count := gh_runtime_track_count() + 1
   if gh_runtime_track_count() == 559 then
-    log("GOSPEL HITS: runtime smoke passed: 8 program-return + 36 Top Hits/commercial + 5 Advanced-rotation + 10 program-entry + 500 append-null stress tracks.")
+    log("GOSPEL HITS: runtime smoke passed: 8 program-return + 36 Top Hits/commercial + 5 Advanced-rotation + 10 program-entry + 500 shared-noop stress tracks.")
     shutdown()
   end
 end
