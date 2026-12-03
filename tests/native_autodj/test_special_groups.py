@@ -1,0 +1,80 @@
+import importlib.util
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "util" / "scripts" / "configure_gospelhits_special_groups.py"
+spec = importlib.util.spec_from_file_location("gospelhits_special_groups", SCRIPT)
+module = importlib.util.module_from_spec(spec)
+assert spec and spec.loader
+sys.modules[spec.name] = module
+spec.loader.exec_module(module)
+
+
+class SpecialGroupPlanTests(unittest.TestCase):
+    def test_opening_closing_and_pre_show_windows(self):
+        source = [{
+            "start_time": 1200,
+            "end_time": 1300,
+            "start_date": None,
+            "end_date": None,
+            "days": [1, 2, 3, 4, 5, 6, 7],
+        }]
+
+        opening = module.make_schedule(source, "opening")[0]
+        closing = module.make_schedule(source, "closing")[0]
+        pre = module.make_schedule(source, "pre")[0]
+
+        self.assertEqual((opening["start_time"], opening["end_time"]), (1200, 1215))
+        self.assertEqual((closing["start_time"], closing["end_time"]), (1258, 1300))
+        self.assertEqual((pre["start_time"], pre["end_time"]), (1155, 1200))
+        self.assertTrue(pre["loop_once"])
+        self.assertTrue(pre["reset_queue_recursive"])
+
+    def test_overnight_closing_window(self):
+        self.assertEqual(module.shift_time(0, -2), 2358)
+
+    def test_program_plan_alternates_music_and_own_bridge(self):
+        dump = {
+            "playlists": [
+                {"ref":"super_sequência","name":"SUPER SEQUÊNCIA","media":[{"media_ref":"song"}],
+                 "schedules":[{"start_time":1200,"end_time":1300,"days":[1,2,3,4,5,6,7]}]},
+                {"ref":"vhts__super_sequência","name":"VHTS – SUPER SEQUÊNCIA","media":[{"media_ref":"jingle"}],"schedules":[]},
+                {"ref":"vinhetas_-_super_sequencia_-_01_-_abertura","name":"VINHETAS - SUPER SEQUENCIA - 01 - ABERTURA","media":[{"media_ref":"open"}],"schedules":[]},
+                {"ref":"vinhetas_-_super_sequencia_-_02_-_avisos","name":"VINHETAS - SUPER SEQUENCIA - 02 - AVISOS","media":[{"media_ref":"notice"}],"schedules":[]},
+                {"ref":"vinhetas_-_super_sequencia_-_05_-_encerramento","name":"VINHETAS - SUPER SEQUENCIA - 05 - ENCERRAMENTO","media":[{"media_ref":"close"}],"schedules":[]},
+                {"ref":"institucional","name":"INSTITUCIONAL","media":[{"media_ref":"institutional"}],"schedules":[]},
+                {"ref":"hora_certa","name":"HORA CERTA","media":[{"media_ref":"hour"}],"schedules":[]},
+                {"ref":"vinhetas_entre_bloco_comercial","name":"VINHETAS ENTRE BLOCO COMERCIAL","media":[{"media_ref":"between"}],"schedules":[]},
+                {"ref":"entrada_de_bloco_comercial","name":"ENTRADA DE BLOCO COMERCIAL","media":[{"media_ref":"entry"}],"schedules":[]},
+                {"ref":"saida_de_bloco_comercial","name":"SAIDA DE BLOCO COMERCIAL","media":[{"media_ref":"exit"}],"schedules":[]},
+            ]
+        }
+        live = {
+            module.norm(item["name"]): {"id":index+100,"name":item["name"]}
+            for index,item in enumerate(dump["playlists"])
+        }
+
+        plan = module.build_plan(dump, live)
+        self.assertEqual(len(plan["plans"]), 1)
+        show = plan["plans"][0]
+        self.assertEqual(
+            [m["id"] for m in show["groups"][0]["members"]],
+            [100, 101],
+        )
+        self.assertEqual(
+            [m["id"] for m in show["groups"][1]["members"]],
+            [108, 105, 103, 109],
+        )
+        self.assertEqual([g["key"] for g in show["groups"]], ["main", "pre"])
+        self.assertEqual(show["groups"][0]["payload"]["schedule_items"][0]["start_time"], 1200)
+        self.assertTrue(show["groups"][1]["payload"]["schedule_items"][0]["loop_once"])
+
+    def test_empty_top_hits_is_not_scheduled_as_a_show(self):
+        # TOP HITS is intentionally not in SHOWS until its music playlist has media.
+        self.assertNotIn("top_hits", [show["music"] for show in module.SHOWS])
+
+
+if __name__ == "__main__":
+    unittest.main()
