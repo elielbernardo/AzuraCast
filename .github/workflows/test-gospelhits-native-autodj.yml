@@ -1,0 +1,31 @@
+name: Validate Gospel Hits Native AutoDJ Setup
+
+on:
+  push:
+    branches:
+      - feature/gospelhits-native-autodj-rotation
+  pull_request:
+    branches:
+      - feature/gospelhits-current-azuracast
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compile setup script
+        run: python -m py_compile util/scripts/configure_gospelhits_native_autodj.py
+
+      - name: Run native AutoDJ contract tests
+        run: python -m unittest discover -s tests/native_autodj -v
