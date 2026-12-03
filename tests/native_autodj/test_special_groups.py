@@ -89,6 +89,48 @@ class SpecialGroupPlanTests(unittest.TestCase):
         self.assertEqual(live[module.norm("INSTITUCIONAL")]["id"], 168)
         self.assertEqual(live[module.norm("TOP HITS")]["id"], 608)
 
+    def test_live_playlist_discovery_accepts_results_envelope(self):
+        class FakeApi:
+            def request(self, method, path):
+                return {"results": [
+                    {"id": 168, "station_id": 2, "name": "INSTITUCIONAL"},
+                ]}
+
+        live = module.resolve_live_ids(FakeApi())
+        self.assertEqual(live[module.norm("INSTITUCIONAL")]["id"], 168)
+
+    def test_live_playlist_discovery_ignores_other_stations_and_invalid_ids(self):
+        class FakeApi:
+            def request(self, method, path):
+                return [
+                    {"id": 168, "station_id": 1, "name": "INSTITUCIONAL"},
+                    {"id": "invalid", "station_id": 2, "name": "INSTITUCIONAL"},
+                    {"id": 169, "station_id": 2, "name": "ENTRADA DE BLOCO COMERCIAL"},
+                ]
+
+        live = module.resolve_live_ids(FakeApi())
+        self.assertNotIn(module.norm("INSTITUCIONAL"), live)
+        self.assertIn(module.norm("ENTRADA DE BLOCO COMERCIAL"), live)
+
+    def test_live_playlist_discovery_rejects_ambiguous_duplicate_names(self):
+        class FakeApi:
+            def request(self, method, path):
+                return [
+                    {"id": 168, "station_id": 2, "name": "INSTITUCIONAL"},
+                    {"id": 268, "station_id": 2, "name": "INSTITUCIONAL"},
+                ]
+
+        with self.assertRaises(module.SetupError):
+            module.resolve_live_ids(FakeApi())
+
+    def test_live_playlist_discovery_rejects_unexpected_response(self):
+        class FakeApi:
+            def request(self, method, path):
+                return {"unexpected": []}
+
+        with self.assertRaises(module.SetupError):
+            module.resolve_live_ids(FakeApi())
+
     def test_protected_rotation_and_institutional_group_are_verified(self):
         live = {
             module.norm("ROTAÇÃO GERAL"): {
