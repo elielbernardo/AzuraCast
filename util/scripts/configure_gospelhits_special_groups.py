@@ -206,33 +206,26 @@ def build_plan(dump: dict[str, Any], live: dict[str, dict[str, Any]]) -> dict[st
         closing_id = resolve_id(show["closing"],refs,live)
         break_id = resolve_id(show["break"],refs,live) if show["break"] else ids["entry"]
         return_id = resolve_id(show["return"],refs,live) if show["return"] else ids["exit"]
-        block_members = [
-            break_id, ids["institutional"], ids["hour"], ids["between"],
-            ids["institutional"], ids["between"], ids["institutional"], return_id
-        ]
         plans.append({
             "show":show, "schedule":source_schedule,
             "updates":{
                 music_id:{"type":"default","source":"songs"},
                 bridge_id:{"type":"default","play_per_songs":0},
+                break_id:{"type":"default"},
+                return_id:{"type":"default"},
                 opening_id:{"type":"once_per_hour","play_per_hour_minute":source_schedule[0]["start_time"]%100,"schedule_items":make_schedule(source_schedule,"opening")},
                 notice_id:{"type":"default"},
                 closing_id:{"type":"once_per_hour","play_per_hour_minute":59,"schedule_items":make_schedule(source_schedule,"closing")},
             },
             "groups":[
-                {"key":"block","name":f'GH BLOCO - {show["name"]}',
-                 "payload":group_payload(f'GH BLOCO - {show["name"]}',"once_per_x_songs",[],6,True),
-                 "members":[member(pid,i+1) for i,pid in enumerate(block_members)]},
                 {"key":"main","name":f'GH AUTO - {show["name"]}',
                  "payload":group_payload(f'GH AUTO - {show["name"]}',"default",make_schedule(source_schedule,"show")),
                  "members":[member(music_id,1),member(bridge_id,2)]},
                 {"key":"pre","name":f'GH AVISO - {show["name"]}',
                  "payload":group_payload(f'GH AVISO - {show["name"]}',"default",make_schedule(source_schedule,"pre")),
-                 "members":[member(ids["institutional"],1),member(notice_id,2)]},
+                 "members":[member(break_id,1),member(ids["institutional"],2),member(notice_id,3),member(return_id,4)]},
             ],
         })
-        # The main group receives its own institutional block group as the third member.
-        plans[-1]["groups"][1]["members"].append({"ref_group":"block","weight":3})
     return {"plans":plans,"skipped":skipped,"shared_ids":ids}
 
 def main() -> int:
@@ -257,9 +250,10 @@ def main() -> int:
         print(f"Estação: {STATION_ID} — GOSPEL HITS")
         print("Programas com playlists musicais: "+", ".join(p["show"]["name"] for p in plan["plans"]))
         for warning in plan["skipped"]: print("IGNORADO: "+warning)
-        print("Cada grupo principal alterna música e VHT própria; o grupo institucional é separado e acionado a cada 6 músicas.")
-        print("Abertura/encerramento têm janelas próprias; aviso pré-programa é institucional -> aviso, uma única passagem.")
-        print("Não serão alterados: Rotação Geral 85, grupo institucional existente 147, estação 1 e Liquidsoap.")
+        print("Cada grupo principal alterna música e VHT própria após cada faixa.")
+        print("O aviso pré-programa é: break -> institucional -> aviso -> retorno, em uma única passagem.")
+        print("O grupo institucional existente 147 permanece independente e inalterado.")
+        print("Abertura/encerramento têm janelas próprias; Rotação Geral 85, estação 1 e Liquidsoap não serão alterados.")
         if not args.apply:
             print("DRY-RUN: nenhuma alteração foi gravada."); return 0
 
