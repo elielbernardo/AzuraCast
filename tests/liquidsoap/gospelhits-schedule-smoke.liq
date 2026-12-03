@@ -28,7 +28,7 @@ playlist_aviso___top_hits = azuracast.utilities.drop_metadata(playlist("/tmp/gh-
 playlist_break_top_hits = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
 playlist_volta_de_broco_top_hits = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
 playlist_encerramento_top_hits = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas_pontes_28rotacao_geral29 = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
+playlist_vinhetas_pontes_28rotacao_geral29 = azuracast.utilities.drop_metadata(playlist("/tmp/gh-runtime-playlists/general-bridge.m3u"))
 
 # Preserve EXTINF titles in this test-only harness so runtime assertions can verify order.
 playlist_compartilhado___comerciais___saida_de_bloco = playlist("/tmp/gh-runtime-playlists/entry-exit.m3u")
