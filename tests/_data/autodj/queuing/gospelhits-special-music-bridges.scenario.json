@@ -1,0 +1,69 @@
+{
+  "description": "A scheduled special-program group alternates exactly one music track and one program-owned bridge jingle; the bridge playlist is the same concept as the program's own jingles, not a separate second category.",
+  "modes": [
+    "in_memory",
+    "integration"
+  ],
+  "cases": [
+    {
+      "name": "music-then-jingle-after-every-track",
+      "now": "2026-12-07T12:00:00-03:00",
+      "expect_sequence": [
+        {
+          "mode": "exact",
+          "playlist_ref": "music",
+          "media_ref": "song1",
+          "playlist_chain_refs": [
+            "show",
+            "music"
+          ]
+        },
+        {
+          "mode": "exact",
+          "playlist_ref": "bridges",
+          "media_ref": "jingle1",
+          "playlist_chain_refs": [
+            "show",
+            "bridges"
+          ]
+        },
+        {
+          "mode": "exact",
+          "playlist_ref": "music",
+          "media_ref": "song2",
+          "playlist_chain_refs": [
+            "show",
+            "music"
+          ]
+        },
+        {
+          "mode": "exact",
+          "playlist_ref": "bridges",
+          "media_ref": "jingle2",
+          "playlist_chain_refs": [
+            "show",
+            "bridges"
+          ]
+        },
+        {
+          "mode": "exact",
+          "playlist_ref": "music",
+          "media_ref": "song3",
+          "playlist_chain_refs": [
+            "show",
+            "music"
+          ]
+        },
+        {
+          "mode": "exact",
+          "playlist_ref": "bridges",
+          "media_ref": "jingle1",
+          "playlist_chain_refs": [
+            "show",
+            "bridges"
+          ]
+        }
+      ]
+    }
+  ]
+}

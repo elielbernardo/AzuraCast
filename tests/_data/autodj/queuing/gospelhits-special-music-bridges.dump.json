@@ -1,0 +1,198 @@
+{
+  "schema_version": 1,
+  "type": "station",
+  "station": {
+    "name": "Gospel Hits Special Test",
+    "timezone": "America/Sao_Paulo",
+    "requests_only_via_playlists": false
+  },
+  "media": [
+    {
+      "ref": "song1",
+      "path": "special-test/song-1.mp3",
+      "unique_id": "f11111111111111111111111",
+      "length": 100,
+      "artist": "Artist One",
+      "title": "Song One",
+      "album": null,
+      "genre": null
+    },
+    {
+      "ref": "song2",
+      "path": "special-test/song-2.mp3",
+      "unique_id": "f22222222222222222222222",
+      "length": 100,
+      "artist": "Artist Two",
+      "title": "Song Two",
+      "album": null,
+      "genre": null
+    },
+    {
+      "ref": "song3",
+      "path": "special-test/song-3.mp3",
+      "unique_id": "f33333333333333333333333",
+      "length": 100,
+      "artist": "Artist Three",
+      "title": "Song Three",
+      "album": null,
+      "genre": null
+    },
+    {
+      "ref": "jingle1",
+      "path": "special-test/jingle-1.mp3",
+      "unique_id": "f44444444444444444444444",
+      "length": 8,
+      "artist": "Gospel Hits",
+      "title": "Bridge One",
+      "album": null,
+      "genre": null
+    },
+    {
+      "ref": "jingle2",
+      "path": "special-test/jingle-2.mp3",
+      "unique_id": "f55555555555555555555555",
+      "length": 8,
+      "artist": "Gospel Hits",
+      "title": "Bridge Two",
+      "album": null,
+      "genre": null
+    }
+  ],
+  "playlists": [
+    {
+      "ref": "show",
+      "name": "Special Show Group",
+      "config": {
+        "type": "default",
+        "source": "playlists",
+        "order": "sequential",
+        "weight": 3,
+        "is_enabled": true,
+        "is_jingle": false,
+        "avoid_duplicates": false,
+        "include_in_requests": false,
+        "include_in_on_demand": false,
+        "play_per_songs": 0,
+        "play_per_minutes": 0,
+        "play_per_hour_minute": 0,
+        "backend_options": [],
+        "remote_url": null,
+        "remote_type": "stream",
+        "remote_buffer": 0,
+        "description": null
+      },
+      "folders": [],
+      "media": [],
+      "schedules": [
+        {
+          "start_time": 1200,
+          "end_time": 1300,
+          "start_date": null,
+          "end_date": null,
+          "days": [
+            1
+          ],
+          "loop_once": false,
+          "prevent_requests": false,
+          "reset_queue_at_start": true,
+          "reset_queue_recursive": true
+        }
+      ],
+      "members": [
+        {
+          "playlist_ref": "music",
+          "weight": 1,
+          "consecutive_plays": 0,
+          "allowed_requests": "none"
+        },
+        {
+          "playlist_ref": "bridges",
+          "weight": 2,
+          "consecutive_plays": 0,
+          "allowed_requests": "none"
+        }
+      ]
+    },
+    {
+      "ref": "music",
+      "name": "Special Show Music",
+      "config": {
+        "type": "default",
+        "source": "songs",
+        "order": "sequential",
+        "weight": 3,
+        "is_enabled": true,
+        "is_jingle": false,
+        "avoid_duplicates": false,
+        "include_in_requests": false,
+        "include_in_on_demand": false,
+        "play_per_songs": 0,
+        "play_per_minutes": 0,
+        "play_per_hour_minute": 0,
+        "backend_options": [],
+        "remote_url": null,
+        "remote_type": "stream",
+        "remote_buffer": 0,
+        "description": null
+      },
+      "folders": [],
+      "media": [
+        {
+          "media_ref": "song1",
+          "weight": 1,
+          "folder_ref": null
+        },
+        {
+          "media_ref": "song2",
+          "weight": 2,
+          "folder_ref": null
+        },
+        {
+          "media_ref": "song3",
+          "weight": 3,
+          "folder_ref": null
+        }
+      ],
+      "schedules": [],
+      "members": []
+    },
+    {
+      "ref": "bridges",
+      "name": "Special Show Bridges",
+      "config": {
+        "type": "default",
+        "source": "songs",
+        "order": "sequential",
+        "weight": 3,
+        "is_enabled": true,
+        "is_jingle": true,
+        "avoid_duplicates": false,
+        "include_in_requests": false,
+        "include_in_on_demand": false,
+        "play_per_songs": 0,
+        "play_per_minutes": 0,
+        "play_per_hour_minute": 0,
+        "backend_options": [],
+        "remote_url": null,
+        "remote_type": "stream",
+        "remote_buffer": 0,
+        "description": null
+      },
+      "folders": [],
+      "media": [
+        {
+          "media_ref": "jingle1",
+          "weight": 1,
+          "folder_ref": null
+        },
+        {
+          "media_ref": "jingle2",
+          "weight": 2,
+          "folder_ref": null
+        }
+      ],
+      "schedules": [],
+      "members": []
+    }
+  ]
+}
