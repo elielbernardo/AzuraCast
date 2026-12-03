@@ -22,7 +22,6 @@ from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
 STATION_ID = 2
-CANDIDATE_IDS = list(range(74, 152)) + [608]
 STATE_DEFAULT = "/root/gospelhits-special-groups-state.json"
 BACKUP_PREFIX = "backup-gospelhits-special-groups-"
 
@@ -139,23 +138,27 @@ def playlist_ref_map(dump: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return {item["ref"]:item for item in dump.get("playlists",[])}
 
 def resolve_live_ids(api: Api) -> dict[str, dict[str, Any]]:
+    # Use the station inventory endpoint instead of probing a hard-coded ID range.
+    # Playlist IDs are database identifiers and can be outside any assumed range.
+    records = api.request("GET", f"/station/{STATION_ID}/playlists")
+    if isinstance(records, dict):
+        records = records.get("results", records.get("playlists", []))
+    if not isinstance(records, list):
+        raise SetupError("A API não retornou uma lista válida de playlists da estação.")
+
     found: dict[str, dict[str, Any]] = {}
-    for playlist_id in CANDIDATE_IDS:
-        try:
-            record = api.get_playlist(playlist_id)
-        except HTTPError as exc:
-            if exc.code == 404:
-                continue
-            raise
-        except SetupError:
-            raise
-        if int(record.get("station_id", -1)) != STATION_ID:
+    for record in records:
+        if not isinstance(record, dict):
+            continue
+        if int(record.get("station_id", STATION_ID)) != STATION_ID:
             continue
         name = norm(str(record.get("name", "")))
         if name:
             if name in found:
                 raise SetupError(f"Nome de playlist duplicado na estação: {record.get('name')}.")
             found[name] = record
+    if not found:
+        raise SetupError("A API retornou o inventário vazio da estação; abortando.")
     return found
 
 def resolve_id(ref: str, refs: dict[str, dict[str, Any]], live: dict[str, dict[str, Any]]) -> int:
