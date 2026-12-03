@@ -14,11 +14,23 @@ playlist_gospel_rock = playlist("/tmp/gh-smoke-empty.m3u")
 playlist_pop_hits = playlist("/tmp/gh-smoke-empty.m3u")
 playlist_ultimo_volume = playlist("/tmp/gh-smoke-empty.m3u")
 playlist_gospel_club = playlist("/tmp/gh-smoke-empty.m3u")
-playlist_rotacao_geral = playlist(
+# The general-rotation runtime fixture must behave like the live AutoDJ source:
+# it is continuous, rather than a finite one-pass M3U. A finite fixture stops
+# after its queue drains and cannot prove append() resumes after each bridge.
+playlist_rotacao_geral = playlist.list(
   id="gh_advanced_rotation_fixture",
   mode="normal",
-  loop=false,
-  "/tmp/gh-runtime-playlists/gh-general-rotation-base.m3u"
+  loop=true,
+  prefetch=5,
+  [
+    "/tmp/gh-runtime-playlists/general-song-1.wav",
+    "/tmp/gh-runtime-playlists/general-song-2.wav",
+    "/tmp/gh-runtime-playlists/general-song-3.wav",
+    "/tmp/gh-runtime-playlists/general-song-4.wav",
+    "/tmp/gh-runtime-playlists/general-song-5.wav",
+    "/tmp/gh-runtime-playlists/general-song-6.wav",
+    "/tmp/gh-runtime-playlists/general-song-7.wav"
+  ]
 )
 
 # Top Hits native playlists and program jingles used by the custom schedule.
@@ -43,48 +55,3 @@ playlist_vinhetas___hits_brasil___05___encerramento = azuracast.utilities.drop_m
 playlist_vinhetas___gospel_rock___05___encerramento = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
 playlist_vinhetas___pop_hits___05___encerramento = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
 playlist_vinhetas___ultimo_volume___05___encerramento = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___gospel_club___05___encerramento = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-
-playlist_vinhetas___super_sequencia___01___abertura = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___super_sequencia___02___avisos = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___classic_hits___01___abertura = playlist("/tmp/gh-runtime-playlists/entry-opening.m3u")
-playlist_vinhetas___classic_hits___02___avisos = playlist("/tmp/gh-runtime-playlists/entry-announcement.m3u")
-playlist_vinhetas___gospel_beats___01___abertura = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___gospel_beats___02___avisos = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___conexao_hits___01___abertura = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___conexao_hits___02___avisos = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___hits_brasil___01___abertura = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___hits_brasil___02___avisos = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___gospel_rock___01___abertura = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___gospel_rock___02___avisos = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___gospel_club___01___abertura = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___gospel_club___02___avisos = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___ultimo_volume___01___abertura = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___ultimo_volume___02___avisos = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___pop_hits___01___abertura = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___pop_hits___02___avisos = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-
-playlist_vinhetas___super_sequencia___03___break = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___super_sequencia___04___retorno = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___classic_hits___03___break = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___classic_hits___04___retorno = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___gospel_beats___03___break = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___gospel_beats___04___retorno = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___conexao_hits___03___break = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___conexao_hits___04___retorno = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___hits_brasil___03___break = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___hits_brasil___04___retorno = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___gospel_rock___03___break = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___gospel_rock___04___retorno = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___pop_hits___03___break = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___pop_hits___04___retorno = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___ultimo_volume___03___break = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___ultimo_volume___04___retorno = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___gospel_club___03___break = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-playlist_vinhetas___gospel_club___04___retorno = azuracast.utilities.drop_metadata(playlist("/tmp/gh-smoke-empty.m3u"))
-
-radio = blank()
-
-%include "/var/azuracast/liquidsoap/gospelhits_schedule.liq"
-
-ignore(radio)
