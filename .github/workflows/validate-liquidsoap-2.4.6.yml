@@ -228,7 +228,7 @@ jobs:
           grep -q "special-program entrance runtime passed: 10 tracks consumed" /tmp/gh-runtime-smoke.log
           grep -q "runtime smoke passed: 8 program-return + 36 Top Hits/commercial + 20 Advanced-rotation + 10 program-entry tracks" /tmp/gh-runtime-smoke.log
           if grep -qiE "possible source leak|There are currently [0-9]+ sources" /tmp/gh-runtime-smoke.log; then
-            echo "Liquidsoap reported a possible source leak during the stress test."
+            echo "Liquidsoap reported a possible source leak during the runtime test."
             exit 1
           fi
 
