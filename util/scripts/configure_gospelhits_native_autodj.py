@@ -27,7 +27,7 @@ from urllib.request import Request, urlopen
 STATION_ID = 2
 ROTATION_PLAYLIST_ID = 85
 COMMERCIAL_GROUP_ID = 147
-EXPECTED_GROUP_MEMBERS = [149, 168, 170, 168, 170, 168, 169]
+EXPECTED_GROUP_MEMBERS = [169, 168, 172, 170, 168, 170, 168, 149]
 
 # ISO-8601 weekdays: Monday=1 ... Sunday=7.
 # General rotation only; all special-program windows are intentionally excluded.
@@ -65,6 +65,7 @@ class AzuraCastApi:
             method=method,
             headers={
                 "X-API-Key": self.api_key,
+                "Authorization": f"Bearer {self.api_key}",
                 "Accept": "application/json",
                 "Content-Type": "application/json",
                 "User-Agent": "GospelHits-Native-AutoDJ-Setup/1.0",
@@ -76,6 +77,15 @@ class AzuraCastApi:
                 return json.loads(raw) if raw else {}
         except HTTPError as exc:
             details = exc.read().decode("utf-8", errors="replace")
+            if exc.code == 403 and "NotLoggedInException" in details:
+                raise ApiError(
+                    f"{method} {path}: HTTP 403 (API não autenticada). "
+                    "Confira se AZURACAST_API_KEY contém uma chave criada em "
+                    "'Meu Perfil > Minhas Chaves de API' e se ela pertence a um "
+                    "usuário com acesso à estação 2. O script envia a chave nos "
+                    "cabeçalhos X-API-Key e Authorization: Bearer. "
+                    "Nenhuma alteração foi feita."
+                ) from exc
             raise ApiError(f"{method} {path}: HTTP {exc.code}: {details}") from exc
         except URLError as exc:
             raise ApiError(f"Falha de conexão com AzuraCast: {exc}") from exc
