@@ -38,6 +38,8 @@ class SpecialGroupPlanTests(unittest.TestCase):
     def test_program_plan_alternates_music_and_own_bridge(self):
         dump = {
             "playlists": [
+                {"ref":"rotação_geral","name":"ROTAÇÃO GERAL","media":[{"media_ref":"rotation-song"}],"schedules":[]},
+                {"ref":"vinhetas_pontes_(rotação_geral)","name":"VINHETAS PONTES (ROTAÇÃO GERAL)","media":[{"media_ref":"rotation-jingle"}],"schedules":[]},
                 {"ref":"super_sequência","name":"SUPER SEQUÊNCIA","media":[{"media_ref":"song"}],
                  "schedules":[{"start_time":1200,"end_time":1300,"days":[1,2,3,4,5,6,7]}]},
                 {"ref":"vhts__super_sequência","name":"VHTS – SUPER SEQUÊNCIA","media":[{"media_ref":"jingle"}],"schedules":[]},
@@ -52,12 +54,26 @@ class SpecialGroupPlanTests(unittest.TestCase):
             ]
         }
         live = {
-            module.norm(item["name"]): {"id":index+100,"name":item["name"]}
+            module.norm(item["name"]): {"id":index+100,"name":item["name"],"source":"songs"}
             for index,item in enumerate(dump["playlists"])
         }
+        live[module.norm("ROTAÇÃO GERAL")].update({"id":85,"schedule_items":[
+            {"start_time":800,"end_time":1200,"days":[1,2,3,4,5]}
+        ]})
+        live[module.norm("VINHETAS PONTES (ROTAÇÃO GERAL)")].update({"id":151})
+        live[module.norm("INSTITUCIONAL")].update({"id":168})
+        live[module.norm("ENTRADA DE BLOCO COMERCIAL")].update({"id":169})
+        live[module.norm("SAIDA DE BLOCO COMERCIAL")].update({"id":170})
 
         plan = module.build_plan(dump, live)
         self.assertEqual(len(plan["plans"]), 1)
+        rotation = plan["rotation_group"]
+        self.assertEqual(rotation["name"], "GH AUTO - ROTAÇÃO GERAL")
+        self.assertEqual([m["id"] for m in rotation["members"]], [85, 151])
+        self.assertEqual(rotation["payload"]["schedule_items"][0]["start_time"], 800)
+        self.assertEqual(rotation["updates"][151]["type"], "default")
+        self.assertEqual(rotation["updates"][151]["play_per_songs"], 0)
+        self.assertEqual(rotation["updates"][151]["schedule_items"], [])
         show = plan["plans"][0]
         self.assertEqual(
             [m["id"] for m in show["groups"][0]["members"]],
