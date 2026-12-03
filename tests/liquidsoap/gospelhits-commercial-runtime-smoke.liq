@@ -133,6 +133,9 @@ def gh_runtime_track_seen(metadata) =
   if gh_runtime_track_count() == 74 then
     log("GOSPEL HITS: runtime smoke passed: 8 program-return + 36 Top Hits/commercial + 20 Advanced-rotation + 10 program-entry tracks.")
     shutdown()
+  elsif gh_runtime_track_count() > 74 then
+    log("GOSPEL HITS: ERROR runtime smoke exceeded 74 tracks; actual=" ^ string(gh_runtime_track_count()))
+    shutdown()
   end
 end
 
