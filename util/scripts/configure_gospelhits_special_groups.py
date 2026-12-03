@@ -3,8 +3,8 @@
 
 Dry-run is the default. This script only targets station 2 (Gospel Hits).
 It never edits station 1, the general rotation, or the existing institutional
-block group. It uses the station export for playlist references and verifies
-live numeric IDs by reading individual playlist endpoints before writing.
+block group. It resolves live playlist IDs from the complete station playlist
+inventory endpoint (GET /api/station/2/playlists), never from a guessed ID range.
 """
 from __future__ import annotations
 
@@ -138,27 +138,49 @@ def playlist_ref_map(dump: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return {item["ref"]:item for item in dump.get("playlists",[])}
 
 def resolve_live_ids(api: Api) -> dict[str, dict[str, Any]]:
-    # Use the station inventory endpoint instead of probing a hard-coded ID range.
-    # Playlist IDs are database identifiers and can be outside any assumed range.
+    # Playlist IDs are database identifiers and may be outside any assumed range.
+    # The station inventory endpoint is the authoritative source for live IDs.
     records = api.request("GET", f"/station/{STATION_ID}/playlists")
     if isinstance(records, dict):
-        records = records.get("results", records.get("playlists", []))
+        # Accept the direct list response and common API envelope shapes.
+        for key in ("results", "playlists", "data", "items"):
+            candidate = records.get(key)
+            if isinstance(candidate, list):
+                records = candidate
+                break
     if not isinstance(records, list):
-        raise SetupError("A API não retornou uma lista válida de playlists da estação.")
+        raise SetupError(
+            "A API não retornou a lista de playlists esperada em "
+            "GET /api/station/2/playlists. Nenhuma alteração foi feita."
+        )
 
     found: dict[str, dict[str, Any]] = {}
     for record in records:
         if not isinstance(record, dict):
             continue
-        if int(record.get("station_id", STATION_ID)) != STATION_ID:
+        try:
+            station_id = int(record.get("station_id", STATION_ID))
+            playlist_id = int(record.get("id", 0))
+        except (TypeError, ValueError):
+            continue
+        if station_id != STATION_ID or playlist_id <= 0:
             continue
         name = norm(str(record.get("name", "")))
-        if name:
-            if name in found:
-                raise SetupError(f"Nome de playlist duplicado na estação: {record.get('name')}.")
-            found[name] = record
+        if not name:
+            continue
+        if name in found:
+            raise SetupError(
+                f"Nome de playlist duplicado na estação {STATION_ID}: "
+                f"{record.get('name')}. Abortando para não escolher um ID ambíguo."
+            )
+        found[name] = record
+
     if not found:
-        raise SetupError("A API retornou o inventário vazio da estação; abortando.")
+        raise SetupError(
+            f"A API retornou inventário vazio/sem IDs válidos para a estação "
+            f"{STATION_ID}. Confira a resposta de GET /api/station/2/playlists; "
+            "nenhuma alteração foi feita."
+        )
     return found
 
 def resolve_id(ref: str, refs: dict[str, dict[str, Any]], live: dict[str, dict[str, Any]]) -> int:
