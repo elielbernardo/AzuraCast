@@ -71,6 +71,21 @@ class SpecialGroupPlanTests(unittest.TestCase):
         self.assertEqual(show["groups"][0]["payload"]["schedule_items"][0]["start_time"], 1200)
         self.assertTrue(show["groups"][1]["payload"]["schedule_items"][0]["loop_once"])
 
+    def test_protected_rotation_and_institutional_group_are_verified(self):
+        live = {
+            module.norm("ROTAÇÃO GERAL"): {
+                "id": 85, "name": "ROTAÇÃO GERAL", "source": "songs"
+            },
+            module.norm("BLOCO COMERCIAL"): {
+                "id": 147, "name": "BLOCO COMERCIAL", "source": "playlists",
+                "type": "once_per_x_songs", "play_per_songs": 6
+            },
+        }
+        module.verify_protected_playlists(live)
+        live[module.norm("BLOCO COMERCIAL")]["play_per_songs"] = 30
+        with self.assertRaises(module.SetupError):
+            module.verify_protected_playlists(live)
+
     def test_shared_playlist_dependencies_do_not_include_global_block_internals(self):
         self.assertEqual(set(module.SHARED), {"institutional", "entry", "exit"})
 
