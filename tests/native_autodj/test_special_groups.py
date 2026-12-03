@@ -78,7 +78,7 @@ class SpecialGroupPlanTests(unittest.TestCase):
             },
             module.norm("BLOCO COMERCIAL"): {
                 "id": 147, "name": "BLOCO COMERCIAL", "source": "playlists",
-                "type": "once_per_x_songs", "play_per_songs": 6
+                "type": "once_per_x_songs", "play_per_songs": 6, "backend_options": ["merge"]
             },
         }
         module.verify_protected_playlists(live)
