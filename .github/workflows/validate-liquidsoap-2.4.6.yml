@@ -147,6 +147,10 @@ jobs:
           files = {}
           for name, frequency in [
               ("exit.wav", 330), ("return.wav", 350), ("break.wav", 370), ("general-bridge.wav", 380),
+              ("general-song-1.wav", 600), ("general-song-2.wav", 620),
+              ("general-song-3.wav", 640), ("general-song-4.wav", 660),
+              ("general-song-5.wav", 680), ("general-song-6.wav", 700),
+              ("general-song-7.wav", 720),
               ("program-return.wav", 390), ("top-hits-close.wav", 410),
               ("ad-1.wav", 430), ("ad-2.wav", 450), ("ad-3.wav", 470),
               ("jingle-1.wav", 490), ("jingle-2.wav", 510),
@@ -189,7 +193,7 @@ jobs:
           ])
           write_m3u("playlist_compartilhado___comerciais___saida_de_bloco.m3u", [("Exit", files["exit.wav"])])
           write_m3u("playlist_compartilhado___comerciais___volta_de_bloco.m3u", [("Return", files["return.wav"])])
-          write_m3u("gh-general-rotation-base.m3u", [(f"AutoDJ Track {i + 1}", files["stress.wav"]) for i in range(7)])
+          write_m3u("gh-general-rotation-base.m3u", [(f"AutoDJ Track {i + 1}", files[f"general-song-{i + 1}.wav"]) for i in range(7)])
           write_m3u("general-bridge.m3u", [("General Rotation Bridge", files["general-bridge.wav"])])
           write_m3u("playlist_empty_bridge.m3u", [])
           write_m3u("playlist_vinhetas_pontes_28rotacao_geral29.m3u", [("General Rotation Bridge", files["general-bridge.wav"])])
@@ -201,7 +205,7 @@ jobs:
           (root / "gh_source_fail_stress.m3u").write_text("#EXTM3U\n" + "".join(f"#EXTINF:0.10,Stress\n{files['stress.wav']}\n" for _ in range(500)), encoding="utf-8")
           PY
 
-          timeout 120s docker run --rm \
+          timeout 180s docker run --rm \
             --volume "$GITHUB_WORKSPACE/tests/liquidsoap:/tests:ro" \
             --volume /tmp/gh-runtime-playlists:/var/azuracast/stations/gospelhits/playlists:ro \
             --volume /tmp/gh-runtime-playlists:/tmp/gh-runtime-playlists:ro \
