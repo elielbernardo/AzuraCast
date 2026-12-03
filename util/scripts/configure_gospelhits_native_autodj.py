@@ -276,24 +276,64 @@ def main() -> int:
 
         # Only update the two explicitly approved playlists.
         # Existing group membership is intentionally not rewritten.
-        api.update_playlist(ROTATION_PLAYLIST_ID, rotation_payload)
-        api.update_playlist(COMMERCIAL_GROUP_ID, group_payload)
+        # If either write or the read-after-write validation fails, restore both
+        # playlists from the snapshot saved above.
+        attempted_writes: list[int] = []
+        try:
+            attempted_writes.append(ROTATION_PLAYLIST_ID)
+            api.update_playlist(ROTATION_PLAYLIST_ID, rotation_payload)
 
-        rotation_after = api.playlist(ROTATION_PLAYLIST_ID)
-        group_after = api.playlist(COMMERCIAL_GROUP_ID)
+            attempted_writes.append(COMMERCIAL_GROUP_ID)
+            api.update_playlist(COMMERCIAL_GROUP_ID, group_payload)
 
-        if normalize_schedule(rotation_after.get("schedule_items")) != target_schedule():
-            raise ApiError("A verificação posterior falhou para os horários da Rotação Geral 85.")
-        if normalize_schedule(group_after.get("schedule_items")) != target_schedule():
-            raise ApiError("A verificação posterior falhou para os horários do grupo 147.")
-        if group_after.get("type") != "once_per_x_songs":
-            raise ApiError("A verificação posterior falhou: tipo do grupo 147.")
-        if int(group_after.get("play_per_songs", 0)) != 6:
-            raise ApiError("A verificação posterior falhou: intervalo de seis músicas.")
-        if group_after.get("order") != "sequential":
-            raise ApiError("A verificação posterior falhou: ordem sequencial.")
-        if ordered_member_ids(group_after) != EXPECTED_GROUP_MEMBERS:
-            raise ApiError("A verificação posterior detectou alteração inesperada nos integrantes.")
+            rotation_after = api.playlist(ROTATION_PLAYLIST_ID)
+            group_after = api.playlist(COMMERCIAL_GROUP_ID)
+
+            if normalize_schedule(rotation_after.get("schedule_items")) != target_schedule():
+                raise ApiError("A verificação posterior falhou para os horários da Rotação Geral 85.")
+            if normalize_schedule(group_after.get("schedule_items")) != target_schedule():
+                raise ApiError("A verificação posterior falhou para os horários do grupo 147.")
+            if group_after.get("type") != "once_per_x_songs":
+                raise ApiError("A verificação posterior falhou: tipo do grupo 147.")
+            if int(group_after.get("play_per_songs", 0)) != 6:
+                raise ApiError("A verificação posterior falhou: intervalo de seis músicas.")
+            if group_after.get("order") != "sequential":
+                raise ApiError("A verificação posterior falhou: ordem sequencial.")
+            if ordered_member_ids(group_after) != EXPECTED_GROUP_MEMBERS:
+                raise ApiError("A verificação posterior detectou alteração inesperada nos integrantes.")
+        except Exception as original_error:
+            rollback_errors = []
+            if COMMERCIAL_GROUP_ID in attempted_writes:
+                try:
+                    api.update_playlist(
+                        COMMERCIAL_GROUP_ID,
+                        {
+                            "type": group.get("type", "default"),
+                            "play_per_songs": int(group.get("play_per_songs", 0)),
+                            "order": group.get("order", "shuffle"),
+                            "schedule_items": group.get("schedule_items", []),
+                        },
+                    )
+                except Exception as rollback_error:
+                    rollback_errors.append(f"grupo 147: {rollback_error}")
+            if ROTATION_PLAYLIST_ID in attempted_writes:
+                try:
+                    api.update_playlist(
+                        ROTATION_PLAYLIST_ID,
+                        {"schedule_items": rotation.get("schedule_items", [])},
+                    )
+                except Exception as rollback_error:
+                    rollback_errors.append(f"Rotação Geral 85: {rollback_error}")
+            if rollback_errors:
+                raise ApiError(
+                    f"Falha na implementação: {original_error}. "
+                    f"Também houve falha ao restaurar: {'; '.join(rollback_errors)}. "
+                    f"Use o backup JSON: {backup_path}"
+                ) from original_error
+            raise ApiError(
+                f"Falha na implementação; os dados anteriores foram restaurados via API. "
+                f"Motivo original: {original_error}. Backup: {backup_path}"
+            ) from original_error
 
         print("\nSUCESSO: Rotação Geral 85 e grupo 147 configurados e conferidos pela API.")
         print("Nenhuma playlist foi criada ou excluída.")
