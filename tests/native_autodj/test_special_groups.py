@@ -61,11 +61,11 @@ class SpecialGroupPlanTests(unittest.TestCase):
         show = plan["plans"][0]
         self.assertEqual(
             [m["id"] for m in show["groups"][0]["members"]],
-            [100, 101],
+            [102, 103],
         )
         self.assertEqual(
             [m["id"] for m in show["groups"][1]["members"]],
-            [108, 105, 103, 109],
+            [169, 168, 105, 170],
         )
         self.assertEqual([g["key"] for g in show["groups"]], ["main", "pre"])
         self.assertEqual(show["groups"][0]["payload"]["schedule_items"][0]["start_time"], 1200)
@@ -154,6 +154,8 @@ class SpecialGroupPlanTests(unittest.TestCase):
         self.assertEqual(top_hits["music"], "top_hits")
         dump = {
             "playlists": [
+                {"ref":"rotação_geral","name":"ROTAÇÃO GERAL","media":[{"media_ref":"r"}]},
+                {"ref":"vinhetas_pontes_(rotação_geral)","name":"VINHETAS PONTES (ROTAÇÃO GERAL)","media":[{"media_ref":"v"}]},
                 {"ref":"institucional","name":"INSTITUCIONAL","media":[{"media_ref":"i"}]},
                 {"ref":"entrada_de_bloco_comercial","name":"ENTRADA DE BLOCO COMERCIAL","media":[{"media_ref":"e"}]},
                 {"ref":"saida_de_bloco_comercial","name":"SAIDA DE BLOCO COMERCIAL","media":[{"media_ref":"s"}]},
@@ -161,9 +163,16 @@ class SpecialGroupPlanTests(unittest.TestCase):
             ]
         }
         live = {
-            module.norm(item["name"]): {"id":200+index,"name":item["name"]}
+            module.norm(item["name"]): {"id":200+index,"name":item["name"],"source":"songs"}
             for index,item in enumerate(dump["playlists"])
         }
+        live[module.norm("ROTAÇÃO GERAL")].update({"id":85,"schedule_items":[
+            {"start_time":0,"end_time":1200,"days":[1,2,3,4,5,6,7]}
+        ]})
+        live[module.norm("VINHETAS PONTES (ROTAÇÃO GERAL)")].update({"id":151})
+        live[module.norm("INSTITUCIONAL")].update({"id":168})
+        live[module.norm("ENTRADA DE BLOCO COMERCIAL")].update({"id":169})
+        live[module.norm("SAIDA DE BLOCO COMERCIAL")].update({"id":170})
         plan = module.build_plan(dump, live)
         self.assertEqual(plan["plans"], [])
         self.assertTrue(any("TOP HITS" in item for item in plan["skipped"]))
