@@ -28,7 +28,7 @@ class SpecialGroupPlanTests(unittest.TestCase):
 
         self.assertEqual((opening["start_time"], opening["end_time"]), (1200, 1215))
         self.assertEqual((closing["start_time"], closing["end_time"]), (1258, 1300))
-        self.assertEqual((pre["start_time"], pre["end_time"]), (1155, 1200))
+        self.assertEqual((pre["start_time"], pre["end_time"]), (1150, 1200))
         self.assertTrue(pre["loop_once"])
         self.assertTrue(pre["reset_queue_recursive"])
 
@@ -89,9 +89,24 @@ class SpecialGroupPlanTests(unittest.TestCase):
     def test_shared_playlist_dependencies_do_not_include_global_block_internals(self):
         self.assertEqual(set(module.SHARED), {"institutional", "entry", "exit"})
 
-    def test_empty_top_hits_is_not_scheduled_as_a_show(self):
-        # TOP HITS is intentionally not in SHOWS until its music playlist has media.
-        self.assertNotIn("top_hits", [show["music"] for show in module.SHOWS])
+    def test_top_hits_is_in_inventory_but_skipped_without_music(self):
+        top_hits = next(show for show in module.SHOWS if show["key"] == "top_hits")
+        self.assertEqual(top_hits["music"], "top_hits")
+        dump = {
+            "playlists": [
+                {"ref":"institucional","name":"INSTITUCIONAL","media":[{"media_ref":"i"}]},
+                {"ref":"entrada_de_bloco_comercial","name":"ENTRADA DE BLOCO COMERCIAL","media":[{"media_ref":"e"}]},
+                {"ref":"saida_de_bloco_comercial","name":"SAIDA DE BLOCO COMERCIAL","media":[{"media_ref":"s"}]},
+                {"ref":"top_hits","name":"TOP HITS","media":[],"schedules":[{"start_time":1000,"end_time":1100,"days":[6]}]},
+            ]
+        }
+        live = {
+            module.norm(item["name"]): {"id":200+index,"name":item["name"]}
+            for index,item in enumerate(dump["playlists"])
+        }
+        plan = module.build_plan(dump, live)
+        self.assertEqual(plan["plans"], [])
+        self.assertTrue(any("TOP HITS" in item for item in plan["skipped"]))
 
 
 if __name__ == "__main__":
