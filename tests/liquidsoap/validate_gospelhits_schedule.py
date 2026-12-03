@@ -59,10 +59,19 @@ def function_block(text: str, name: str) -> str:
     match = re.search(rf"(?m)^def\s+{re.escape(name)}\s*\([^\n]*\)\s*=", clean)
     if not match:
         raise AssertionError(f"Missing function: {name}")
-    end = re.search(r"(?m)^end\s*$", clean[match.end():])
-    if not end:
-        raise AssertionError(f"Unterminated function: {name}")
-    return clean[match.start():match.end() + end.end()]
+
+    # Liquidsoap functions may contain nested if/end blocks. Match the function's
+    # closing end instead of stopping at the first conditional end.
+    depth = 1
+    for token in re.finditer(r"\b(if|end)\b", clean[match.end():]):
+        if token.group(1) == "if":
+            depth += 1
+        else:
+            depth -= 1
+            if depth == 0:
+                return clean[match.start():match.end() + token.end()]
+
+    raise AssertionError(f"Unterminated function: {name}")
 
 def assignment_block(text: str, name: str) -> str:
     clean = uncommented(text)
@@ -114,15 +123,86 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn("playlist(", body)
         self.assertIn("azuracast.utilities.drop_metadata(", body)
 
-    def test_commercial_block_is_a_finite_sequence(self):
+    def test_commercial_ads_are_unique_and_interleaved_with_two_distinct_jingles(self):
+        path_key = function_block(self.schedule, "gh_path_key")
+        self.assertIn('string.split(separator=":", arquivo)', path_key)
+        self.assertIn('list.hd(partes) == "annotate"', path_key)
+        self.assertNotIn("string.starts_with", path_key)
+        unique = function_block(self.schedule, "gh_unique_paths")
+        self.assertIn("list.fold(", unique)
+        self.assertIn("list.exists(", unique)
+        self.assertIn("gh_path_key(existente) == gh_path_key(arquivo)", unique)
+        self.assertIn("list.append(unicos, [arquivo])", unique)
+        selection = function_block(self.schedule, "gh_selecionar_anuncios_com_vhts")
+        self.assertEqual(selection.count("gh_unique_paths(list.filter("), 2)
+        self.assertEqual(selection.count("playlist.files("), 2)
+        self.assertEqual(selection.count('mime_type="audio/x-mpegurl"'), 2)
+        self.assertNotIn("file.lines(", selection)
+        self.assertIn("list.shuffle(anuncios)", selection)
+        self.assertIn("list.shuffle(vhts)", selection)
+        self.assertIn("list.prefix(3", selection)
+        self.assertIn("list.prefix(2", selection)
+        self.assertIn("list.hd(anuncios_sorteados)", selection)
+        self.assertIn("list.hd(vhts_sorteadas)", selection)
+        self.assertIn("list.length(anuncios) < 3 or list.length(vhts) < 2", selection)
+        body = function_block(self.schedule, "gh_bloco_anuncios_com_vhts")
+        self.assertIn("gh_selecionar_anuncios_com_vhts()", body)
+        self.assertIn("list.length(midias) != 5", body)
+        self.assertIn("playlist.list(", body)
+        self.assertIn('mode="normal"', body)
+        self.assertIn("loop=false", body)
+        self.assertIn("prefetch=5", body)
+        self.assertIn('id_bloco = "gh_anuncios_vhts_bloco_"', body)
+        self.assertIn("id=id_bloco", body)
+        self.assertIn("string(gh_once_counter())", body)
+        self.assertIn("source.fail()", body)
+
+    def test_runtime_smoke_covers_top_hits_advanced_rotation_and_ordered_program_opening(self):
+        smoke = (ROOT / "tests/liquidsoap/gospelhits-commercial-runtime-smoke.liq").read_text(encoding="utf-8")
+        self.assertIn("gh_selecionar_anuncios_com_vhts()", smoke)
+        self.assertIn("assert(list.length(selected) == 5)", smoke)
+        self.assertIn("gh_program_return_smoke", smoke)
+        self.assertIn("gh_program_return_track_seen", smoke)
+        self.assertIn("== 8", smoke)
+        self.assertIn("gh_top_hits_track_seen", smoke)
+        self.assertNotIn("gh_append_null_stress", smoke)
+        self.assertIn("gh_entry_program_smoke", smoke)
+        self.assertIn("special-program entrance runtime passed: 10 tracks consumed", smoke)
+        self.assertNotIn('metadata["filename"]', smoke)
+        self.assertIn("== 36", smoke)
+        self.assertIn("== 74", smoke)
+        self.assertIn("output.dummy", smoke)
+
+        stress = (ROOT / "tests/liquidsoap/gospelhits-append-lifecycle-smoke.liq").read_text(encoding="utf-8")
+        self.assertIn("gh_append_noop = source.fail()", stress)
+        self.assertIn("fun (_) -> gh_append_noop", stress)
+        self.assertIn("== 500", stress)
+        self.assertIn("isolated shared no-append lifecycle passed: 500 callbacks", stress)
+        self.assertIn("settings.request.leak_warning := 1000", stress)
+
+    def test_commercial_block_is_one_finite_sequence_with_guaranteed_return(self):
         body = function_block(self.schedule, "gh_bloco_comercial_finito")
-        self.assertEqual(body.count("sequence("), 2)
-        self.assertIn("merge=true", body)
-        self.assertEqual(body.count('gh_once_m3u("playlist_compartilhado___comerciais___anuncios.m3u"'), 6)
-        self.assertEqual(body.count('gh_once_m3u("playlist_compartilhado___comerciais___vhts_entre_comerciais.m3u"'), 4)
+        self.assertEqual(body.count("sequence("), 1)
+        self.assertIn("merge=false", body)
+        self.assertIn("single_track=false", body)
+        self.assertIn("gh_bloco_anuncios_com_vhts()", body)
+        self.assertIn('gh_once_m3u("playlist_compartilhado___comerciais___saida_de_bloco.m3u", "normal")', body)
+        self.assertIn('gh_once_m3u("playlist_compartilhado___comerciais___volta_de_bloco.m3u", "normal")', body)
         self.assertIn('gh_once_m3u(arquivo_break, "normal")', body)
-        self.assertIn('gh_once_m3u(arquivo_retorno, "normal")', body)
-        self.assertEqual(body.count('gh_once_m3u("playlist_compartilhado___comerciais___vhts_entre_comerciais.m3u", "normal")'), 4)
+        self.assertIn("gh_retorno_programa(arquivo_retorno)", body)
+        self.assertNotIn('gh_once_m3u(arquivo_retorno, "normal")', body)
+
+    def test_program_return_loader_builds_a_validated_finite_source(self):
+        body = function_block(self.schedule, "gh_retorno_programa")
+        self.assertIn("playlist.files(", body)
+        self.assertIn("list.length(arquivos_retorno) == 0", body)
+        self.assertIn("playlist.list(", body)
+        self.assertIn('id_retorno = "gh_retorno_programa_"', body)
+        self.assertIn('mode="normal"', body)
+        self.assertIn("loop=false", body)
+        self.assertIn("prefetch=1", body)
+        self.assertIn("gh_source(", body)
+        self.assertIn("arquivo_retorno", body)
 
     def test_sixth_music_goes_directly_to_commercial_without_bridge(self):
         body = function_block(self.schedule, "gh_append_callback")
@@ -144,7 +224,10 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn("merge=false", body)
         self.assertIn("gh_source(musica)", body)
         self.assertIn("gh_append_callback(", body)
-        self.assertIn('id="gh_comercial_finito_" ^ arquivo_break', function_block(self.schedule, "gh_bloco_comercial_finito"))
+        commercial = function_block(self.schedule, "gh_bloco_comercial_finito")
+        self.assertIn("gh_once_counter := gh_once_counter() + 1", commercial)
+        self.assertIn('id_comercial = "gh_comercial_finito_" ^ string(gh_once_counter())', commercial)
+        self.assertIn("id=id_comercial", commercial)
 
     def test_every_regular_program_uses_its_own_music_and_bridge_playlist(self):
         for name, (music, bridge) in PROGRAMS.items():
@@ -164,11 +247,39 @@ class GospelHitsScheduleContract(unittest.TestCase):
         program = assignment_block(self.schedule, "gh_programa_super_sequencia")
         self.assertIn("gh_super_sequencia_musical", program)
 
-    def test_general_rotation_uses_shared_finite_commercial_block(self):
+    def test_general_rotation_uses_advanced_playlist_source_and_shared_finite_block(self):
+        autodj = assignment_block(self.schedule, "gh_autodj_rotacao_geral")
+        self.assertEqual(autodj.strip(), "gh_autodj_rotacao_geral = playlist_rotacao_geral")
         body = assignment_block(self.schedule, "gh_rotacao_geral")
         self.assertIn("gh_musica_com_ponte_e_comercial(", body)
-        self.assertIn("radio", body)
+        self.assertIn("gh_autodj_rotacao_geral", body)
         self.assertIn('""', body)
+        smoke = (ROOT / "tests/liquidsoap/gospelhits-commercial-runtime-smoke.liq").read_text(encoding="utf-8")
+        self.assertIn("gh_rotacao_geral", smoke)
+        self.assertIn("Advanced rotation runtime passed: 7 songs + 6 bridges + 7-track commercial block = 20 tracks", smoke)
+
+    def test_program_entry_sources_are_fully_consumed_before_program_music(self):
+        entries = [
+            "super_sequencia", "classic_hits", "gospel_beats", "conexao_hits",
+            "hits_brasil", "gospel_rock", "pop_hits", "ultimo_volume",
+            "gospel_club", "gospel_club_sabado", "top_hits",
+        ]
+        for name in entries:
+            with self.subTest(program=name):
+                entry = assignment_block(self.schedule, f"gh_entrada_{name}")
+                self.assertIn("merge=false", entry)
+                self.assertIn("single_track=false", entry)
+        for name in entries:
+            with self.subTest(program=name):
+                program = assignment_block(self.schedule, f"gh_programa_{name}")
+                self.assertIn("single_track=false", program)
+                self.assertIn(f"gh_entrada_{name}", program)
+
+    def test_schedule_does_not_fall_back_to_autodj_during_a_program_or_ad_block(self):
+        grade = assignment_block(self.schedule, "gh_grade_semanal")
+        self.assertIn("({true}, gh_fechamento_diario)", grade)
+        self.assertIn("radio = mksafe(gh_grade_semanal)", self.schedule)
+        self.assertNotIn("radio = fallback(", self.schedule)
 
     def test_program_announcements_follow_the_first_commercial_spot(self):
         entries = [
@@ -192,9 +303,9 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn("gh_top_hits_counter() == 16", callback)
         self.assertIn("gh_top_hits_counter() >= 26", callback)
         self.assertIn("gh_bloco_comercial_finito(", callback)
-        self.assertIn("source.fail()", callback)
+        self.assertIn("gh_append_noop", callback)
+        self.assertNotIn("null", callback)
         self.assertNotIn("source.blank()", callback)
-        self.assertNotIn("\n      null\n", callback)
         self.assertIn('playlist_break_top_hits.m3u', callback)
         self.assertIn('playlist_volta_de_broco_top_hits.m3u', callback)
         self.assertIn('gh_top_hits_closing', callback)

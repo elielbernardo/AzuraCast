@@ -8,7 +8,14 @@ on:
       - fix/gospelhits-playlist-source-types
       - fix/gospelhits-commercial-rotation-20261128
       - fix/gospelhits-finite-commercial-block-20261129
+  pull_request:
+    branches:
+      - fix/gospelhits-finite-commercial-block-20261129
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -28,7 +35,11 @@ jobs:
 
       - name: Build AzuraCast pre-final image (no publish)
         run: |
-          docker build --progress=plain --target pre-final --tag azuracast-liquidsoap-test:${GITHUB_SHA} .
+          docker buildx build --progress=plain --load \
+            --cache-from type=gha \
+            --cache-to type=gha,mode=max \
+            --target pre-final \
+            --tag azuracast-liquidsoap-test:${GITHUB_SHA} .
 
       - name: Confirm image was built
         run: |
@@ -65,6 +76,33 @@ jobs:
             azuracast-liquidsoap-test:${GITHUB_SHA} \
             -ec 'php -l /tmp/SongHistoryRepository.php && php -l /tmp/UpdateTopHitsPlaylistTask.php'
 
+      - name: Runtime-test Liquidsoap M3U commercial playlist parsing
+        run: |
+          cat > /tmp/gh-smoke-commercials.m3u <<'EOF'
+          #EXTM3U
+          #EXTINF:30,Spot 1
+          /tmp/gh-smoke-ad-1.mp3
+          #EXTINF:30,Spot 2
+          /tmp/gh-smoke-ad-2.mp3
+          #EXTINF:30,Spot 3
+          /tmp/gh-smoke-ad-3.mp3
+          EOF
+          cat > /tmp/gh-smoke-jingles.m3u <<'EOF'
+          #EXTM3U
+          #EXTINF:5,Jingle 1
+          /tmp/gh-smoke-jingle-1.mp3
+          #EXTINF:5,Jingle 2
+          /tmp/gh-smoke-jingle-2.mp3
+          EOF
+          touch /tmp/gh-smoke-ad-{1,2,3}.mp3 /tmp/gh-smoke-jingle-{1,2}.mp3
+
+          docker run --rm \
+            --volume "$GITHUB_WORKSPACE/tests/liquidsoap:/tests:ro" \
+            --volume /tmp:/tmp:ro \
+            --entrypoint liquidsoap \
+            azuracast-liquidsoap-test:${GITHUB_SHA} \
+            /tests/gospelhits-m3u-parser-smoke.liq
+
       - name: Type-check isolated Gospel Hits weekly schedule
         run: |
           docker run --rm \
@@ -78,8 +116,137 @@ jobs:
                 : > "/var/azuracast/stations/gospelhits/playlists/$name"
               done
               : > /tmp/gh-smoke-empty.m3u
+              mkdir -p /tmp/gh-runtime-playlists
+              for name in classic-music.m3u entry-exit.m3u entry-ads.m3u entry-announcement.m3u entry-vhts.m3u entry-return.m3u entry-opening.m3u gh-general-rotation-base.m3u; do : > "/tmp/gh-runtime-playlists/$name"; done
               liquidsoap --check /tests/gospelhits-schedule-smoke.liq
             '
+
+      - name: Runtime-test commercial sequence, Top Hits, program openings, and append lifecycle
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/gh-runtime-playlists
+          touch /tmp/gh-smoke-empty.m3u /tmp/gh-general-rotation-base.m3u
+
+          python3 - <<'PY'
+          import math
+          import struct
+          import wave
+          from pathlib import Path
+
+          root = Path("/tmp/gh-runtime-playlists")
+          root.mkdir(parents=True, exist_ok=True)
+
+          def make_wav(name, frequency):
+              path = root / name
+              rate = 44100
+              samples = int(rate * (0.10 if name == "stress.wav" else 0.50))
+              with wave.open(str(path), "wb") as wav:
+                  wav.setnchannels(1)
+                  wav.setsampwidth(2)
+                  wav.setframerate(rate)
+                  frames = (
+                      struct.pack("<h", int(9000 * math.sin(2 * math.pi * frequency * i / rate)))
+                      for i in range(samples)
+                  )
+                  wav.writeframes(b"".join(frames))
+              return str(path)
+
+          files = {}
+          for name, frequency in [
+              ("exit.wav", 330), ("return.wav", 350), ("break.wav", 370), ("general-bridge.wav", 380),
+              ("general-song-1.wav", 600), ("general-song-2.wav", 620),
+              ("general-song-3.wav", 640), ("general-song-4.wav", 660),
+              ("general-song-5.wav", 680), ("general-song-6.wav", 700),
+              ("general-song-7.wav", 720),
+              ("program-return.wav", 390), ("top-hits-close.wav", 410),
+              ("ad-1.wav", 430), ("ad-2.wav", 450), ("ad-3.wav", 470),
+              ("jingle-1.wav", 490), ("jingle-2.wav", 510),
+              ("announcement.wav", 520), ("opening.wav", 525), ("classic-music.wav", 527),
+              ("stress.wav", 530),
+          ]:
+              files[name] = make_wav(name, frequency)
+
+          top_hits = []
+          for index in range(1, 27):
+              name = f"top-hits-{index:02d}.wav"
+              files[name] = make_wav(name, 550 + index * 10)
+              top_hits.append(files[name])
+
+          def write_m3u(name, entries):
+              lines = ["#EXTM3U"]
+              for label, path in entries:
+                  lines.extend([f"#EXTINF:0.50,{label}", path])
+              (root / name).write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+          write_m3u("entry-exit.m3u", [("Entry Exit", files["exit.wav"])])
+          write_m3u("entry-ads.m3u", [
+              ("Entry Ad 1", files["ad-1.wav"]), ("Entry Ad 2", files["ad-2.wav"]),
+              ("Entry Ad 3", files["ad-3.wav"]),
+          ])
+          write_m3u("entry-announcement.m3u", [("Classic Hits Announcement", files["announcement.wav"])])
+          write_m3u("entry-vhts.m3u", [
+              ("Entry VHT 1", files["jingle-1.wav"]), ("Entry VHT 2", files["jingle-2.wav"]),
+          ])
+          write_m3u("entry-return.m3u", [("Entry Return", files["return.wav"])])
+          write_m3u("entry-opening.m3u", [("Classic Hits Opening", files["opening.wav"])])
+          write_m3u("classic-music.m3u", [("Classic Hits First Music", files["classic-music.wav"])])
+          write_m3u("playlist_compartilhado___comerciais___anuncios.m3u", [
+              ("Ad 1", files["ad-1.wav"]), ("Ad 2", files["ad-2.wav"]),
+              ("Ad 3", files["ad-3.wav"]), ("Duplicate Ad 1", files["ad-1.wav"]),
+          ])
+          write_m3u("playlist_compartilhado___comerciais___vhts_entre_comerciais.m3u", [
+              ("Jingle 1", files["jingle-1.wav"]), ("Jingle 2", files["jingle-2.wav"]),
+              ("Duplicate Jingle 1", files["jingle-1.wav"]),
+          ])
+          write_m3u("playlist_compartilhado___comerciais___saida_de_bloco.m3u", [("Exit", files["exit.wav"])])
+          write_m3u("playlist_compartilhado___comerciais___volta_de_bloco.m3u", [("Return", files["return.wav"])])
+          write_m3u("gh-general-rotation-base.m3u", [(f"AutoDJ Track {i + 1}", files[f"general-song-{i + 1}.wav"]) for i in range(7)])
+          write_m3u("general-bridge.m3u", [("General Rotation Bridge", files["general-bridge.wav"])])
+          write_m3u("playlist_empty_bridge.m3u", [])
+          write_m3u("playlist_vinhetas_pontes_28rotacao_geral29.m3u", [("General Rotation Bridge", files["general-bridge.wav"])])
+          write_m3u("playlist_break_top_hits.m3u", [("Top Hits Break", files["break.wav"])])
+          write_m3u("playlist_volta_de_broco_top_hits.m3u", [("Top Hits Return", files["program-return.wav"])])
+          write_m3u("playlist_test_program_return.m3u", [("Program Return", files["program-return.wav"])])
+          write_m3u("playlist_encerramento_top_hits.m3u", [("Top Hits Close", files["top-hits-close.wav"])])
+          write_m3u("playlist_top_hits.m3u", [(f"Top Hits {i + 1}", path) for i, path in enumerate(top_hits)])
+          (root / "gh_source_fail_stress.m3u").write_text("#EXTM3U\n" + "".join(f"#EXTINF:0.10,Stress\n{files['stress.wav']}\n" for _ in range(500)), encoding="utf-8")
+          PY
+
+          timeout 180s docker run --rm \
+            --volume "$GITHUB_WORKSPACE/tests/liquidsoap:/tests:ro" \
+            --volume /tmp/gh-runtime-playlists:/var/azuracast/stations/gospelhits/playlists:ro \
+            --volume /tmp/gh-runtime-playlists:/tmp/gh-runtime-playlists:ro \
+            --volume /tmp/gh-smoke-empty.m3u:/tmp/gh-smoke-empty.m3u:ro \
+            --entrypoint liquidsoap \
+            azuracast-liquidsoap-test:${GITHUB_SHA} \
+            /tests/gospelhits-commercial-runtime-smoke.liq 2>&1 | tee /tmp/gh-runtime-smoke.log
+
+          grep -q "selection order and uniqueness passed" /tmp/gh-runtime-smoke.log
+          grep -q "program-specific return runtime passed: 8 tracks" /tmp/gh-runtime-smoke.log
+          grep -q "Top Hits runtime cycle passed: 36 tracks" /tmp/gh-runtime-smoke.log
+          grep -q "Advanced rotation runtime passed: 7 songs + 6 bridges + 7-track commercial block = 20 tracks" /tmp/gh-runtime-smoke.log
+          grep -q "special-program entrance runtime passed: 10 tracks consumed" /tmp/gh-runtime-smoke.log
+          grep -q "runtime smoke passed: 8 program-return + 36 Top Hits/commercial + 20 Advanced-rotation + 10 program-entry tracks" /tmp/gh-runtime-smoke.log
+          if grep -qiE "possible source leak|There are currently [0-9]+ sources" /tmp/gh-runtime-smoke.log; then
+            echo "Liquidsoap reported a possible source leak during the runtime test."
+            exit 1
+          fi
+
+      - name: Stress-test shared no-append source in isolation
+        run: |
+          set -euo pipefail
+          timeout 120s docker run --rm \
+            --volume "$GITHUB_WORKSPACE/tests/liquidsoap:/tests:ro" \
+            --volume /tmp/gh-runtime-playlists:/var/azuracast/stations/gospelhits/playlists:ro \
+            --entrypoint liquidsoap \
+            azuracast-liquidsoap-test:${GITHUB_SHA} \
+            /tests/gospelhits-append-lifecycle-smoke.liq 2>&1 | tee /tmp/gh-append-lifecycle.log
+
+          grep -q "isolated shared no-append lifecycle passed: 500 callbacks" /tmp/gh-append-lifecycle.log
+          if grep -qiE "possible source leak|There are currently [0-9]+ sources" /tmp/gh-append-lifecycle.log; then
+            echo "Liquidsoap reported a source leak in the isolated append lifecycle test."
+            exit 1
+          fi
 
       - name: Verify Gospel Hits schedule behavior contracts
         run: |
