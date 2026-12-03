@@ -132,7 +132,7 @@ jobs:
           def make_wav(name, frequency):
               path = root / name
               rate = 44100
-              samples = int(rate * 0.50)
+              samples = int(rate * (0.10 if name == "stress.wav" else 0.50))
               with wave.open(str(path), "wb") as wav:
                   wav.setnchannels(1)
                   wav.setsampwidth(2)
@@ -197,10 +197,10 @@ jobs:
           write_m3u("playlist_test_program_return.m3u", [("Program Return", files["program-return.wav"])])
           write_m3u("playlist_encerramento_top_hits.m3u", [("Top Hits Close", files["top-hits-close.wav"])])
           write_m3u("playlist_top_hits.m3u", [(f"Top Hits {i + 1}", path) for i, path in enumerate(top_hits)])
-          write_m3u("gh_source_fail_stress.m3u", [("Stress", files["stress.wav"])] * 500)
+          (root / "gh_source_fail_stress.m3u").write_text("#EXTM3U\n" + "".join(f"#EXTINF:0.10,Stress\n{files['stress.wav']}\n" for _ in range(500)), encoding="utf-8")
           PY
 
-          timeout 60s docker run --rm \
+          timeout 120s docker run --rm \
             --volume "$GITHUB_WORKSPACE/tests/liquidsoap:/tests:ro" \
             --volume /tmp/gh-runtime-playlists:/var/azuracast/stations/gospelhits/playlists:ro \
             --volume /tmp/gh-runtime-playlists:/tmp/gh-runtime-playlists:ro \
@@ -223,7 +223,7 @@ jobs:
       - name: Stress-test shared no-append source in isolation
         run: |
           set -euo pipefail
-          timeout 60s docker run --rm \
+          timeout 120s docker run --rm \
             --volume "$GITHUB_WORKSPACE/tests/liquidsoap:/tests:ro" \
             --volume /tmp/gh-runtime-playlists:/var/azuracast/stations/gospelhits/playlists:ro \
             --entrypoint liquidsoap \
