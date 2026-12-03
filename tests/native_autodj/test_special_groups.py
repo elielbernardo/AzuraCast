@@ -71,6 +71,24 @@ class SpecialGroupPlanTests(unittest.TestCase):
         self.assertEqual(show["groups"][0]["payload"]["schedule_items"][0]["start_time"], 1200)
         self.assertTrue(show["groups"][1]["payload"]["schedule_items"][0]["loop_once"])
 
+    def test_live_playlist_discovery_uses_full_station_inventory(self):
+        class FakeApi:
+            def request(self, method, path):
+                self.called = (method, path)
+                return [
+                    {"id": 85, "station_id": 2, "name": "ROTAÇÃO GERAL"},
+                    {"id": 147, "station_id": 2, "name": "BLOCO COMERCIAL"},
+                    {"id": 168, "station_id": 2, "name": "INSTITUCIONAL"},
+                    {"id": 608, "station_id": 2, "name": "TOP HITS"},
+                ]
+
+        api = FakeApi()
+        live = module.resolve_live_ids(api)
+
+        self.assertEqual(api.called, ("GET", "/station/2/playlists"))
+        self.assertEqual(live[module.norm("INSTITUCIONAL")]["id"], 168)
+        self.assertEqual(live[module.norm("TOP HITS")]["id"], 608)
+
     def test_protected_rotation_and_institutional_group_are_verified(self):
         live = {
             module.norm("ROTAÇÃO GERAL"): {
