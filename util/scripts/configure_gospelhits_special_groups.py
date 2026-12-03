@@ -177,6 +177,21 @@ def group_payload(name: str, group_type: str, schedule: list[dict[str, Any]], pl
         "schedule_items":schedule,
     }
 
+def verify_protected_playlists(live: dict[str, dict[str, Any]]) -> None:
+    rotation = live.get(norm("ROTAÇÃO GERAL"))
+    institutional = live.get(norm("BLOCO COMERCIAL"))
+    if not rotation or int(rotation.get("id", -1)) != 85 or rotation.get("source") != "songs":
+        raise SetupError("A playlist protegida 85 não corresponde à ROTAÇÃO GERAL; abortando.")
+    if (
+        not institutional
+        or int(institutional.get("id", -1)) != 147
+        or institutional.get("source") != "playlists"
+        or institutional.get("type") != "once_per_x_songs"
+        or int(institutional.get("play_per_songs", 0)) != 6
+    ):
+        raise SetupError("O grupo protegido 147 não corresponde ao BLOCO COMERCIAL a cada 6 músicas; abortando.")
+
+
 def build_plan(dump: dict[str, Any], live: dict[str, dict[str, Any]]) -> dict[str, Any]:
     refs = playlist_ref_map(dump)
     ids = {key:resolve_id(ref,refs,live) for key,ref in SHARED.items()}
@@ -243,6 +258,7 @@ def main() -> int:
             raise SetupError("O export não pertence à estação GOSPEL HITS.")
         api=Api(base,key)
         live=resolve_live_ids(api)
+        verify_protected_playlists(live)
         plan=build_plan(dump,live)
         print("PRÉ-VALIDAÇÃO DOS ESPECIAIS")
         print(f"Estação: {STATION_ID} — GOSPEL HITS")
