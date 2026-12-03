@@ -170,7 +170,7 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn("special-program entrance runtime passed: 10 tracks consumed", smoke)
         self.assertNotIn('metadata["filename"]', smoke)
         self.assertIn("== 36", smoke)
-        self.assertIn("== 59", smoke)
+        self.assertIn("== 74", smoke)
         self.assertIn("output.dummy", smoke)
 
         stress = (ROOT / "tests/liquidsoap/gospelhits-append-lifecycle-smoke.liq").read_text(encoding="utf-8")
@@ -256,7 +256,7 @@ class GospelHitsScheduleContract(unittest.TestCase):
         self.assertIn('""', body)
         smoke = (ROOT / "tests/liquidsoap/gospelhits-commercial-runtime-smoke.liq").read_text(encoding="utf-8")
         self.assertIn("gh_rotacao_geral", smoke)
-        self.assertIn("Advanced rotation source continuity passed: 5 tracks", smoke)
+        self.assertIn("Advanced rotation runtime passed: 7 songs + 6 bridges + 7-track commercial block = 20 tracks", smoke)
 
     def test_program_entry_sources_are_fully_consumed_before_program_music(self):
         entries = [
