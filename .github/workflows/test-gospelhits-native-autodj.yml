@@ -24,8 +24,10 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Compile setup script
-        run: python -m py_compile util/scripts/configure_gospelhits_native_autodj.py
+      - name: Compile setup scripts
+        run: |
+          python -m py_compile util/scripts/configure_gospelhits_native_autodj.py
+          python -m py_compile util/scripts/configure_gospelhits_special_groups.py
 
       - name: Run native AutoDJ contract tests
         run: python -m unittest discover -s tests/native_autodj -v
