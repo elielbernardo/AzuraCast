@@ -86,15 +86,15 @@ end
 
 gh_top_hits_musical.on_track(synchronous=true, gh_top_hits_track_seen)
 
-# Reproduz a fonte nativa do AutoDJ e verifica que a rotacao geral nao
-# reentra na saida final da grade: a musica continua apos o bloco completo.
-# This fixture models the generated playlist_rotacao_geral variable of an
-# Advanced playlist. It verifies the schedule wrapper, not real AutoDJ history.
+# Runtime-check the actual append wrapper with seven consecutive AutoDJ songs,
+# one bridge after each of songs 1-5 and 7, and a finite 7-track commercial
+# block immediately after song 6. The 20 track marks prove the callback chain
+# consumes the complete block and resumes with the next music source.
 gh_general_rotation_seen = ref(0)
 def gh_general_rotation_track_seen(metadata) =
   gh_general_rotation_seen := gh_general_rotation_seen() + 1
-  if gh_general_rotation_seen() == 5 then
-    log("GOSPEL HITS: Advanced rotation source continuity passed: 5 tracks.")
+  if gh_general_rotation_seen() == 20 then
+    log("GOSPEL HITS: Advanced rotation runtime passed: 7 songs + 6 bridges + 7-track commercial block = 20 tracks.")
   end
 end
 gh_rotacao_geral.on_track(synchronous=true, gh_general_rotation_track_seen)
@@ -130,8 +130,8 @@ gh_runtime_track_count = ref(0)
 
 def gh_runtime_track_seen(metadata) =
   gh_runtime_track_count := gh_runtime_track_count() + 1
-  if gh_runtime_track_count() == 59 then
-    log("GOSPEL HITS: runtime smoke passed: 8 program-return + 36 Top Hits/commercial + 5 Advanced-rotation + 10 program-entry tracks.")
+  if gh_runtime_track_count() == 74 then
+    log("GOSPEL HITS: runtime smoke passed: 8 program-return + 36 Top Hits/commercial + 20 Advanced-rotation + 10 program-entry tracks.")
     shutdown()
   end
 end
