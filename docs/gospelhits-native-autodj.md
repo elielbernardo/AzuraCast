@@ -8,7 +8,7 @@ It does not edit Liquidsoap files, create playlists, delete playlists, or touch 
 - Station: `2` (Gospel Hits)
 - General rotation: playlist `85`
 - Existing institutional group: `147`
-- Existing group members are validated in this exact order: `149, 168, 170, 168, 170, 168, 169`
+- Existing group members are validated in this exact order: `169, 168, 172, 170, 168, 170, 168, 149`
 - Group interval: every six tracks (`once_per_x_songs`, `play_per_songs=6`)
 - Group member order: sequential
 - The group and rotation are scheduled only in the confirmed general-rotation windows.
