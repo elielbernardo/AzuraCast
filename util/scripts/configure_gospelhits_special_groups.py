@@ -36,6 +36,7 @@ SHOWS = [
     {"key":"pop_hits","name":"POP HITS","music":"pop_hits","bridge":"vhts__pop_hits","opening":"vinhetas_-_pop_hits_-_01_-_abertura","notice":"vinhetas_-_pop_hits_-_02_-_avisos","closing":"vinhetas_-_pop_hits_-_05_-_encerramento","break":"vinhetas_-_pop_hits_-_03_-_break","return":"vinhetas_-_pop_hits_-_04_-_retorno"},
     {"key":"ultimo_volume","name":"ÚLTIMO VOLUME","music":"último_volume","bridge":"vhts__ultimo_volume","opening":"vinhetas_-_ultimo_volume_-_01_-_abertura","notice":"vinhetas_-_ultimo_volume_-_02_-_avisos","closing":"vinhetas_-_ultimo_volume_-_05_-_encerramento","break":"vinhetas_-_ultimo_volume_-_03_-_break","return":"vinhetas_-_ultimo_volume_-_04_-_retorno"},
     {"key":"gospel_club","name":"GOSPEL CLUB","music":"gospel_club","bridge":"vhts__gospel_club","opening":"vinhetas_-_gospel_club_-_01_-_abertura","notice":"vinhetas_-_gospel_club_-_02_-_avisos","closing":"vinhetas_-_gospel_club_-_05_-_encerramento","break":"vinhetas_-_gospel_club_-_03_-_break","return":"vinhetas_-_gospel_club_-_04_-_retorno"},
+    {"key":"top_hits","name":"TOP HITS","music":"top_hits","bridge":"vhts__top_hits","opening":"abertura_top_hits","notice":"aviso_-_top_hits","closing":"encerramento_top_hits","break":"break_top_hits","return":"volta_de_broco_top_hits"},
 ]
 
 SHARED = {
@@ -120,7 +121,7 @@ def make_schedule(source: list[dict[str, Any]], mode: str) -> list[dict[str, Any
         elif mode == "closing":
             a, b, once = shift_time(end, -2), end, False
         else:
-            a, b, once = shift_time(start, -5), start, True
+            a, b, once = shift_time(start, -10), start, True
         result.append({
             "start_time":a, "end_time":b,
             "start_date":item.get("start_date"), "end_date":item.get("end_date"),
