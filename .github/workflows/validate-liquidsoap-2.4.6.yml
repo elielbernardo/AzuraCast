@@ -192,7 +192,7 @@ jobs:
           write_m3u("gh-general-rotation-base.m3u", [(f"AutoDJ Track {i + 1}", files["stress.wav"]) for i in range(7)])
           write_m3u("general-bridge.m3u", [("General Rotation Bridge", files["general-bridge.wav"])])
           write_m3u("playlist_empty_bridge.m3u", [])
-          write_m3u("playlist_vinhetas_pontes_28rotacao_geral29.m3u", [])
+          write_m3u("playlist_vinhetas_pontes_28rotacao_geral29.m3u", [("General Rotation Bridge", files["general-bridge.wav"])])
           write_m3u("playlist_break_top_hits.m3u", [("Top Hits Break", files["break.wav"])])
           write_m3u("playlist_volta_de_broco_top_hits.m3u", [("Top Hits Return", files["program-return.wav"])])
           write_m3u("playlist_test_program_return.m3u", [("Program Return", files["program-return.wav"])])
