@@ -118,9 +118,9 @@ def make_schedule(source: list[dict[str, Any]], mode: str) -> list[dict[str, Any
         if mode == "show":
             a, b, once = start, end, False
         elif mode == "opening":
-            a, b, once = start, shift_time(start, 1), False
+            a, b, once = start, shift_time(start, 15), False
         elif mode == "closing":
-            a, b, once = shift_time(end, -1), end, False
+            a, b, once = shift_time(end, -2), end, False
         else:
             a, b, once = shift_time(start, -5), start, True
         result.append({
@@ -215,7 +215,7 @@ def build_plan(dump: dict[str, Any], live: dict[str, dict[str, Any]]) -> dict[st
                 return_id:{"type":"default"},
                 opening_id:{"type":"once_per_hour","play_per_hour_minute":source_schedule[0]["start_time"]%100,"schedule_items":make_schedule(source_schedule,"opening")},
                 notice_id:{"type":"default"},
-                closing_id:{"type":"once_per_hour","play_per_hour_minute":59,"schedule_items":make_schedule(source_schedule,"closing")},
+                closing_id:{"type":"once_per_hour","play_per_hour_minute":shift_time(source_schedule[0]["end_time"],-2)%100,"schedule_items":make_schedule(source_schedule,"closing")},
             },
             "groups":[
                 {"key":"main","name":f'GH AUTO - {show["name"]}',
