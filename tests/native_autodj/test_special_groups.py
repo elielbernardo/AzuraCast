@@ -71,6 +71,9 @@ class SpecialGroupPlanTests(unittest.TestCase):
         self.assertEqual(show["groups"][0]["payload"]["schedule_items"][0]["start_time"], 1200)
         self.assertTrue(show["groups"][1]["payload"]["schedule_items"][0]["loop_once"])
 
+    def test_shared_playlist_dependencies_do_not_include_global_block_internals(self):
+        self.assertEqual(set(module.SHARED), {"institutional", "entry", "exit"})
+
     def test_empty_top_hits_is_not_scheduled_as_a_show(self):
         # TOP HITS is intentionally not in SHOWS until its music playlist has media.
         self.assertNotIn("top_hits", [show["music"] for show in module.SHOWS])
