@@ -8,11 +8,14 @@ on:
       - fix/gospelhits-playlist-source-types
       - fix/gospelhits-commercial-rotation-20261128
       - fix/gospelhits-finite-commercial-block-20261129
-      - fix/gospelhits-sequence-unique-ads-20261129
   pull_request:
     branches:
       - fix/gospelhits-finite-commercial-block-20261129
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -32,7 +35,11 @@ jobs:
 
       - name: Build AzuraCast pre-final image (no publish)
         run: |
-          docker build --progress=plain --target pre-final --tag azuracast-liquidsoap-test:${GITHUB_SHA} .
+          docker buildx build --progress=plain --load \
+            --cache-from type=gha \
+            --cache-to type=gha,mode=max \
+            --target pre-final \
+            --tag azuracast-liquidsoap-test:${GITHUB_SHA} .
 
       - name: Confirm image was built
         run: |
