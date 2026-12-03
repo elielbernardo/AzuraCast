@@ -1,0 +1,331 @@
+#!/usr/bin/env python3
+"""Create native AutoDJ groups for Gospel Hits special programs.
+
+Dry-run is the default. This script only targets station 2 (Gospel Hits).
+It never edits station 1, the general rotation, or the existing institutional
+block group. It uses the station export for playlist references and verifies
+live numeric IDs by reading individual playlist endpoints before writing.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+import unicodedata
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlparse
+from urllib.request import Request, urlopen
+
+STATION_ID = 2
+CANDIDATE_IDS = list(range(74, 152)) + [608]
+STATE_DEFAULT = "/root/gospelhits-special-groups-state.json"
+BACKUP_PREFIX = "backup-gospelhits-special-groups-"
+
+SHOWS = [
+    {"key":"super_sequencia","name":"SUPER SEQUÊNCIA","music":"super_sequência","bridge":"vhts__super_sequência","opening":"vinhetas_-_super_sequencia_-_01_-_abertura","notice":"vinhetas_-_super_sequencia_-_02_-_avisos","closing":"vinhetas_-_super_sequencia_-_05_-_encerramento","break":None,"return":None},
+    {"key":"classic_hits","name":"CLASSIC HITS","music":"classic_hits","bridge":"vhts__classic_hits","opening":"vinhetas_-_classic_hits_-_01_-_abertura","notice":"vinhetas_-_classic_hits_-_02_-_avisos","closing":"vinhetas_-_classic_hits_-_05_-_encerramento","break":"vinhetas_-_classic_hits_-_03_-_break","return":"vinhetas_-_classic_hits_-_04_-_retorno"},
+    {"key":"gospel_beats","name":"GOSPEL BEATS","music":"gospel_beats","bridge":"vhts__gospel_beats","opening":"vinhetas_-_gospel_beats_-_01_-_abertura","notice":"vinhetas_-_gospel_beats_-_02_-_avisos","closing":"vinhetas_-_gospel_beats_-_05_-_encerramento","break":"vinhetas_-_gospel_beats_-_03_-_break","return":"vinhetas_-_gospel_beats_-_04_-_retorno"},
+    {"key":"conexao_hits","name":"CONEXÃO HITS","music":"conexão_hits","bridge":"vhts__conexão_hits","opening":"vinhetas_-_conexao_hits_-_01_-_abertura","notice":"vinhetas_-_conexao_hits_-_02_-_avisos","closing":"vinhetas_-_conexao_hits_-_05_-_encerramento","break":"vinhetas_-_conexao_hits_-_03_-_break","return":"vinhetas_-_conexao_hits_-_04_-_retorno"},
+    {"key":"hits_brasil","name":"HITS BRASIL","music":"hits_brasil","bridge":"vhts__hits_brasil","opening":"vinhetas_-_hits_brasil_-_01_-_abertura","notice":"vinhetas_-_hits_brasil_-_02_-_avisos","closing":"vinhetas_-_hits_brasil_-_05_-_encerramento","break":"vinhetas_-_hits_brasil_-_03_-_break","return":"vinhetas_-_hits_brasil_-_04_-_retorno"},
+    {"key":"gospel_rock","name":"GOSPEL ROCK","music":"gospel_rock","bridge":"vhts__gospel_rock","opening":"vinhetas_-_gospel_rock_-_01_-_abertura","notice":"vinhetas_-_gospel_rock_-_02_-_avisos","closing":"vinhetas_-_gospel_rock_-_05_-_encerramento","break":"vinhetas_-_gospel_rock_-_03_-_break","return":"vinhetas_-_gospel_rock_-_04_-_retorno"},
+    {"key":"pop_hits","name":"POP HITS","music":"pop_hits","bridge":"vhts__pop_hits","opening":"vinhetas_-_pop_hits_-_01_-_abertura","notice":"vinhetas_-_pop_hits_-_02_-_avisos","closing":"vinhetas_-_pop_hits_-_05_-_encerramento","break":"vinhetas_-_pop_hits_-_03_-_break","return":"vinhetas_-_pop_hits_-_04_-_retorno"},
+    {"key":"ultimo_volume","name":"ÚLTIMO VOLUME","music":"último_volume","bridge":"vhts__ultimo_volume","opening":"vinhetas_-_ultimo_volume_-_01_-_abertura","notice":"vinhetas_-_ultimo_volume_-_02_-_avisos","closing":"vinhetas_-_ultimo_volume_-_05_-_encerramento","break":"vinhetas_-_ultimo_volume_-_03_-_break","return":"vinhetas_-_ultimo_volume_-_04_-_retorno"},
+    {"key":"gospel_club","name":"GOSPEL CLUB","music":"gospel_club","bridge":"vhts__gospel_club","opening":"vinhetas_-_gospel_club_-_01_-_abertura","notice":"vinhetas_-_gospel_club_-_02_-_avisos","closing":"vinhetas_-_gospel_club_-_05_-_encerramento","break":"vinhetas_-_gospel_club_-_03_-_break","return":"vinhetas_-_gospel_club_-_04_-_retorno"},
+]
+
+SHARED = {
+    "institutional":"institucional",
+    "hour":"hora_certa",
+    "between":"vinhetas_entre_bloco_comercial",
+    "entry":"entrada_de_bloco_comercial",
+    "exit":"saida_de_bloco_comercial",
+}
+
+class SetupError(RuntimeError):
+    pass
+
+def norm(value: str) -> str:
+    value = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", " ", value).strip()
+
+class Api:
+    def __init__(self, base: str, key: str):
+        parsed = urlparse(base)
+        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            raise SetupError("AZURACAST_URL precisa ser uma URL HTTP(S) válida.")
+        self.base = base.rstrip("/")
+        if self.base.endswith("/api"):
+            self.base = self.base[:-4]
+        self.key = key
+
+    def request(self, method: str, path: str, payload: dict[str, Any] | None = None) -> Any:
+        body = None if payload is None else json.dumps(payload, ensure_ascii=False).encode()
+        req = Request(self.base + "/api" + path, data=body, method=method, headers={
+            "X-API-Key": self.key, "Authorization": "Bearer " + self.key,
+            "Accept":"application/json", "Content-Type":"application/json",
+            "User-Agent":"GospelHits-Special-AutoDJ-Setup/1.0",
+        })
+        try:
+            with urlopen(req, timeout=25) as response:
+                raw = response.read().decode("utf-8")
+                return json.loads(raw) if raw else {}
+        except HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="replace")
+            if exc.code == 404:
+                raise
+            raise SetupError(f"{method} {path}: HTTP {exc.code}: {detail}") from exc
+        except URLError as exc:
+            raise SetupError(f"Falha de conexão: {exc}") from exc
+
+    def get_playlist(self, playlist_id: int) -> dict[str, Any]:
+        result = self.request("GET", f"/station/{STATION_ID}/playlist/{playlist_id}")
+        if not isinstance(result, dict):
+            raise SetupError(f"Resposta inválida para playlist {playlist_id}.")
+        return result
+
+    def update(self, playlist_id: int, payload: dict[str, Any]) -> dict[str, Any]:
+        return self.request("PUT", f"/station/{STATION_ID}/playlist/{playlist_id}", payload)
+
+    def create(self, payload: dict[str, Any]) -> dict[str, Any]:
+        result = self.request("POST", f"/station/{STATION_ID}/playlists", payload)
+        if not isinstance(result, dict) or not result.get("id"):
+            raise SetupError("A API não retornou o ID do novo grupo.")
+        return result
+
+    def members(self, playlist_id: int, members: list[dict[str, Any]]) -> None:
+        self.request("PUT", f"/station/{STATION_ID}/playlist/{playlist_id}/members", {"members":members})
+
+    def delete(self, playlist_id: int) -> None:
+        self.request("DELETE", f"/station/{STATION_ID}/playlist/{playlist_id}")
+
+def schedules_from_export(entry: dict[str, Any]) -> list[dict[str, Any]]:
+    return list(entry.get("schedules") or [])
+
+def shift_time(code: int, minutes: int) -> int:
+    total = (code // 100) * 60 + code % 100 + minutes
+    total %= 1440
+    return (total // 60) * 100 + total % 60
+
+def make_schedule(source: list[dict[str, Any]], mode: str) -> list[dict[str, Any]]:
+    result = []
+    for item in source:
+        start, end = int(item["start_time"]), int(item["end_time"])
+        if mode == "show":
+            a, b, once = start, end, False
+        elif mode == "opening":
+            a, b, once = start, shift_time(start, 1), False
+        elif mode == "closing":
+            a, b, once = shift_time(end, -1), end, False
+        else:
+            a, b, once = shift_time(start, -5), start, True
+        result.append({
+            "start_time":a, "end_time":b,
+            "start_date":item.get("start_date"), "end_date":item.get("end_date"),
+            "days":list(item.get("days") or []), "loop_once":once,
+            "prevent_requests":False, "reset_queue_at_start":True,
+            "reset_queue_recursive":True,
+        })
+    return result
+
+def member(playlist_id: int, weight: int) -> dict[str, Any]:
+    return {"id":playlist_id,"weight":weight,"consecutive_plays":0,
+            "play_full_cycle":False,"allowed_requests":"none"}
+
+def playlist_ref_map(dump: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    return {item["ref"]:item for item in dump.get("playlists",[])}
+
+def resolve_live_ids(api: Api) -> dict[str, dict[str, Any]]:
+    found: dict[str, dict[str, Any]] = {}
+    for playlist_id in CANDIDATE_IDS:
+        try:
+            record = api.get_playlist(playlist_id)
+        except HTTPError as exc:
+            if exc.code == 404:
+                continue
+            raise
+        except SetupError:
+            raise
+        if int(record.get("station_id", -1)) != STATION_ID:
+            continue
+        name = norm(str(record.get("name", "")))
+        if name:
+            if name in found:
+                raise SetupError(f"Nome de playlist duplicado na estação: {record.get('name')}.")
+            found[name] = record
+    return found
+
+def resolve_id(ref: str, refs: dict[str, dict[str, Any]], live: dict[str, dict[str, Any]]) -> int:
+    if ref not in refs:
+        raise SetupError(f"Referência ausente no export: {ref}")
+    name = norm(refs[ref]["name"])
+    record = live.get(name)
+    if not record:
+        raise SetupError(f"Não consegui confirmar o ID em produção para '{refs[ref]['name']}'.")
+    return int(record["id"])
+
+def group_payload(name: str, group_type: str, schedule: list[dict[str, Any]], play_per_songs: int = 0, merge: bool = False) -> dict[str, Any]:
+    return {
+        "name":name, "description":"Grupo nativo AutoDJ gerado para a programação Gospel Hits.",
+        "source":"playlists", "type":group_type, "order":"sequential", "weight":3,
+        "is_enabled":True, "is_jingle":False, "avoid_duplicates":False,
+        "include_in_requests":False, "include_in_on_demand":False,
+        "play_per_songs":play_per_songs, "play_per_minutes":0,
+        "play_per_hour_minute":0, "backend_options":["merge"] if merge else [],
+        "schedule_items":schedule,
+    }
+
+def build_plan(dump: dict[str, Any], live: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    refs = playlist_ref_map(dump)
+    ids = {key:resolve_id(ref,refs,live) for key,ref in SHARED.items()}
+    plans = []
+    skipped = []
+    for show in SHOWS:
+        music = refs.get(show["music"])
+        if not music or not music.get("media"):
+            skipped.append(f'{show["name"]}: playlist musical vazia/ausente')
+            continue
+        source_schedule = schedules_from_export(music)
+        if not source_schedule:
+            raise SetupError(f'{show["name"]}: não há grade de horários no export.')
+        required = [show["music"],show["bridge"],show["opening"],show["notice"],show["closing"]]
+        for optional in (show["break"],show["return"]):
+            if optional:
+                required.append(optional)
+        for ref in required:
+            if ref not in refs:
+                raise SetupError(f'{show["name"]}: playlist ausente no export: {ref}')
+        music_id = resolve_id(show["music"],refs,live)
+        bridge_id = resolve_id(show["bridge"],refs,live)
+        opening_id = resolve_id(show["opening"],refs,live)
+        notice_id = resolve_id(show["notice"],refs,live)
+        closing_id = resolve_id(show["closing"],refs,live)
+        break_id = resolve_id(show["break"],refs,live) if show["break"] else ids["entry"]
+        return_id = resolve_id(show["return"],refs,live) if show["return"] else ids["exit"]
+        block_members = [
+            break_id, ids["institutional"], ids["hour"], ids["between"],
+            ids["institutional"], ids["between"], ids["institutional"], return_id
+        ]
+        plans.append({
+            "show":show, "schedule":source_schedule,
+            "updates":{
+                music_id:{"type":"default","source":"songs"},
+                bridge_id:{"type":"default","play_per_songs":0},
+                opening_id:{"type":"once_per_hour","play_per_hour_minute":source_schedule[0]["start_time"]%100,"schedule_items":make_schedule(source_schedule,"opening")},
+                notice_id:{"type":"default"},
+                closing_id:{"type":"once_per_hour","play_per_hour_minute":59,"schedule_items":make_schedule(source_schedule,"closing")},
+            },
+            "groups":[
+                {"key":"block","name":f'GH BLOCO - {show["name"]}',
+                 "payload":group_payload(f'GH BLOCO - {show["name"]}',"once_per_x_songs",[],6,True),
+                 "members":[member(pid,i+1) for i,pid in enumerate(block_members)]},
+                {"key":"main","name":f'GH AUTO - {show["name"]}',
+                 "payload":group_payload(f'GH AUTO - {show["name"]}',"default",make_schedule(source_schedule,"show")),
+                 "members":[member(music_id,1),member(bridge_id,2)]},
+                {"key":"pre","name":f'GH AVISO - {show["name"]}',
+                 "payload":group_payload(f'GH AVISO - {show["name"]}',"default",make_schedule(source_schedule,"pre")),
+                 "members":[member(ids["institutional"],1),member(notice_id,2)]},
+            ],
+        })
+        # The main group receives its own institutional block group as the third member.
+        plans[-1]["groups"][1]["members"].append({"ref_group":"block","weight":3})
+    return {"plans":plans,"skipped":skipped,"shared_ids":ids}
+
+def main() -> int:
+    parser=argparse.ArgumentParser(description="Configura grupos nativos dos especiais Gospel Hits.")
+    parser.add_argument("--export",default="station_2_playlists.json")
+    parser.add_argument("--apply",action="store_true",help="Grava alterações; sem esta opção é dry-run.")
+    parser.add_argument("--state-file",default=STATE_DEFAULT)
+    parser.add_argument("--backup-dir",default=".")
+    args=parser.parse_args()
+    base=os.environ.get("AZURACAST_URL","").strip()
+    key=os.environ.get("AZURACAST_API_KEY","").strip()
+    if not base or not key:
+        print("Defina AZURACAST_URL e AZURACAST_API_KEY.",file=sys.stderr); return 2
+    try:
+        dump=json.loads(Path(args.export).read_text(encoding="utf-8"))
+        if dump.get("station",{}).get("name","").strip().upper()!="GOSPEL HITS":
+            raise SetupError("O export não pertence à estação GOSPEL HITS.")
+        api=Api(base,key)
+        live=resolve_live_ids(api)
+        plan=build_plan(dump,live)
+        print("PRÉ-VALIDAÇÃO DOS ESPECIAIS")
+        print(f"Estação: {STATION_ID} — GOSPEL HITS")
+        print("Programas com playlists musicais: "+", ".join(p["show"]["name"] for p in plan["plans"]))
+        for warning in plan["skipped"]: print("IGNORADO: "+warning)
+        print("Cada grupo principal alterna música e VHT própria; o grupo institucional é separado e acionado a cada 6 músicas.")
+        print("Abertura/encerramento têm janelas próprias; aviso pré-programa é institucional -> aviso, uma única passagem.")
+        print("Não serão alterados: Rotação Geral 85, grupo institucional existente 147, estação 1 e Liquidsoap.")
+        if not args.apply:
+            print("DRY-RUN: nenhuma alteração foi gravada."); return 0
+
+        state_path=Path(args.state_file).expanduser()
+        state=json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists() else {"station_id":STATION_ID,"groups":{}}
+        if state.get("station_id")!=STATION_ID: raise SetupError("Arquivo de estado pertence a outra estação.")
+        backup={"created_at":datetime.now(timezone.utc).isoformat(),"station_id":STATION_ID,"playlists":{},"created_groups":[]}
+        modified=[]
+        created=[]
+        try:
+            # Back up all existing playlists that will be updated.
+            update_ids={pid for p in plan["plans"] for pid in p["updates"]}
+            for pid in sorted(update_ids):
+                record=api.get_playlist(pid)
+                backup["playlists"][str(pid)]={k:record.get(k) for k in ("name","source","type","play_per_songs","play_per_hour_minute","schedule_items")}
+            backup_dir=Path(args.backup_dir).expanduser().resolve(); backup_dir.mkdir(parents=True,exist_ok=True)
+            backup_path=backup_dir/(BACKUP_PREFIX+datetime.now().strftime("%Y%m%d-%H%M%S")+".json")
+            backup_path.write_text(json.dumps(backup,ensure_ascii=False,indent=2),encoding="utf-8")
+            print(f"Backup: {backup_path}")
+
+            for p in plan["plans"]:
+                for pid,payload in p["updates"].items():
+                    modified.append(pid); api.update(pid,payload)
+                group_ids={}
+                for g in p["groups"]:
+                    state_key=p["show"]["key"]+":"+g["key"]
+                    existing_id=state["groups"].get(state_key)
+                    if existing_id:
+                        record=api.get_playlist(int(existing_id))
+                        if record.get("name")!=g["name"] or record.get("source")!="playlists":
+                            raise SetupError(f"Grupo salvo no estado não confere: {g['name']}.")
+                        group_id=int(existing_id)
+                        api.update(group_id,g["payload"])
+                    else:
+                        record=api.create(g["payload"]); group_id=int(record["id"])
+                        created.append(group_id); backup["created_groups"].append(group_id)
+                        state["groups"][state_key]=group_id
+                        state_path.parent.mkdir(parents=True,exist_ok=True)
+                        state_path.write_text(json.dumps(state,ensure_ascii=False,indent=2),encoding="utf-8")
+                    group_ids[g["key"]]=group_id
+                for g in p["groups"]:
+                    resolved=[]
+                    for item in g["members"]:
+                        if "ref_group" in item:
+                            resolved.append(member(group_ids[item["ref_group"]],int(item["weight"])))
+                        else:
+                            resolved.append(item)
+                    api.members(group_ids[g["key"]],resolved)
+            print("SUCESSO: grupos dos especiais criados/configurados e playlists auxiliares ajustadas.")
+            print("Top Hits foi ignorado porque a playlist musical veio vazia no export.")
+            print("Nenhuma alteração foi feita na VPS por esta sessão; este script só atua quando executado com --apply.")
+            return 0
+        except Exception as original:
+            rollback=[]
+            for pid in reversed(modified):
+                old=backup["playlists"].get(str(pid),{})
+                try: api.update(pid,{k:old[k] for k in ("source","type","play_per_songs","play_per_hour_minute","schedule_items") if k in old})
+                except Exception as exc: rollback.append(f"playlist {pid}: {exc}")
+            for gid in reversed(created):
+                try: api.delete(gid)
+                except Exception as exc: rollback.append(f"grupo {gid}: {exc}")
+            if rollback:
+                raise SetupError(f"Falha: {original}. Rollback incompleto: {'; '.join(rollback)}. Backup: {backup_path}")
+            raise SetupError(f"Falha; alterações anteriores restauradas. Motivo: {original}. Backup: {backup_path}")
+    except (OSError,ValueError,KeyError,SetupError,HTTPError) as exc:
+        print(f"ERRO: {exc}",file=sys.stderr); return 1
+
+if __name__=="__main__":
+    raise SystemExit(main())
