@@ -40,8 +40,6 @@ SHOWS = [
 
 SHARED = {
     "institutional":"institucional",
-    "hour":"hora_certa",
-    "between":"vinhetas_entre_bloco_comercial",
     "entry":"entrada_de_bloco_comercial",
     "exit":"saida_de_bloco_comercial",
 }
