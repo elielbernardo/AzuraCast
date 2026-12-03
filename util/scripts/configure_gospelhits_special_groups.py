@@ -275,15 +275,24 @@ def main() -> int:
         state_path=Path(args.state_file).expanduser()
         state=json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists() else {"station_id":STATION_ID,"groups":{}}
         if state.get("station_id")!=STATION_ID: raise SetupError("Arquivo de estado pertence a outra estação.")
-        backup={"created_at":datetime.now(timezone.utc).isoformat(),"station_id":STATION_ID,"playlists":{},"created_groups":[]}
+        backup={"created_at":datetime.now(timezone.utc).isoformat(),"station_id":STATION_ID,"playlists":{},"existing_groups":{},"created_groups":[]}
         modified=[]
         created=[]
         try:
-            # Back up all existing playlists that will be updated.
+            # Back up all existing playlists and previously created groups before writes.
             update_ids={pid for p in plan["plans"] for pid in p["updates"]}
             for pid in sorted(update_ids):
                 record=api.get_playlist(pid)
                 backup["playlists"][str(pid)]={k:record.get(k) for k in ("name","source","type","play_per_songs","play_per_hour_minute","schedule_items")}
+            for p in plan["plans"]:
+                for g in p["groups"]:
+                    state_key=p["show"]["key"]+":"+g["key"]
+                    existing_id=state["groups"].get(state_key)
+                    if existing_id:
+                        record=api.get_playlist(int(existing_id))
+                        if record.get("name")!=g["name"] or record.get("source")!="playlists":
+                            raise SetupError(f"Grupo salvo no estado não confere: {g['name']}.")
+                        backup["existing_groups"][str(existing_id)]=record
             backup_dir=Path(args.backup_dir).expanduser().resolve(); backup_dir.mkdir(parents=True,exist_ok=True)
             backup_path=backup_dir/(BACKUP_PREFIX+datetime.now().strftime("%Y%m%d-%H%M%S")+".json")
             backup_path.write_text(json.dumps(backup,ensure_ascii=False,indent=2),encoding="utf-8")
@@ -308,6 +317,7 @@ def main() -> int:
                         state["groups"][state_key]=group_id
                         state_path.parent.mkdir(parents=True,exist_ok=True)
                         state_path.write_text(json.dumps(state,ensure_ascii=False,indent=2),encoding="utf-8")
+                        backup_path.write_text(json.dumps(backup,ensure_ascii=False,indent=2),encoding="utf-8")
                     group_ids[g["key"]]=group_id
                 for g in p["groups"]:
                     resolved=[]
@@ -327,9 +337,29 @@ def main() -> int:
                 old=backup["playlists"].get(str(pid),{})
                 try: api.update(pid,{k:old[k] for k in ("source","type","play_per_songs","play_per_hour_minute","schedule_items") if k in old})
                 except Exception as exc: rollback.append(f"playlist {pid}: {exc}")
+            for gid, old in backup["existing_groups"].items():
+                try:
+                    api.update(int(gid), {k:old[k] for k in ("type","play_per_songs","play_per_minutes","play_per_hour_minute","backend_options","schedule_items") if k in old})
+                    old_members = [
+                        {
+                            "id":int(m["id"]),
+                            "weight":int(m.get("weight",1)),
+                            "consecutive_plays":int(m.get("consecutive_plays",0)),
+                            "play_full_cycle":bool(m.get("play_full_cycle",False)),
+                            "allowed_requests":m.get("allowed_requests","none"),
+                        }
+                        for m in old.get("playlists",[])
+                    ]
+                    api.members(int(gid), old_members)
+                except Exception as exc: rollback.append(f"grupo existente {gid}: {exc}")
             for gid in reversed(created):
                 try: api.delete(gid)
                 except Exception as exc: rollback.append(f"grupo {gid}: {exc}")
+            for key, value in list(state["groups"].items()):
+                if int(value) in created:
+                    del state["groups"][key]
+            state_path.parent.mkdir(parents=True,exist_ok=True)
+            state_path.write_text(json.dumps(state,ensure_ascii=False,indent=2),encoding="utf-8")
             if rollback:
                 raise SetupError(f"Falha: {original}. Rollback incompleto: {'; '.join(rollback)}. Backup: {backup_path}")
             raise SetupError(f"Falha; alterações anteriores restauradas. Motivo: {original}. Backup: {backup_path}")
