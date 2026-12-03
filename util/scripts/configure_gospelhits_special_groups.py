@@ -2,8 +2,9 @@
 """Create native AutoDJ groups for Gospel Hits special programs.
 
 Dry-run is the default. This script only targets station 2 (Gospel Hits).
-It never edits station 1, the general rotation, or the existing institutional
-block group. It resolves live playlist IDs from the complete station playlist
+It never edits station 1 or the existing institutional block group. It places
+the general rotation and its bridge inside a scheduled native wrapper group.
+It resolves live playlist IDs from the complete station playlist
 inventory endpoint (GET /api/station/2/playlists), never from a guessed ID range.
 """
 from __future__ import annotations
@@ -24,6 +25,10 @@ from urllib.request import Request, urlopen
 STATION_ID = 2
 STATE_DEFAULT = "/root/gospelhits-special-groups-state.json"
 BACKUP_PREFIX = "backup-gospelhits-special-groups-"
+ROTATION_GROUP_KEY = "rotation:main"
+ROTATION_GROUP_NAME = "GH AUTO - ROTAÇÃO GERAL"
+ROTATION_NAME = "ROTAÇÃO GERAL"
+ROTATION_BRIDGE_NAME = "VINHETAS PONTES (ROTAÇÃO GERAL)"
 
 SHOWS = [
     {"key":"super_sequencia","name":"SUPER SEQUÊNCIA","music":"super_sequência","bridge":"vhts__super_sequência","opening":"vinhetas_-_super_sequencia_-_01_-_abertura","notice":"vinhetas_-_super_sequencia_-_02_-_avisos","closing":"vinhetas_-_super_sequencia_-_05_-_encerramento","break":None,"return":None},
@@ -222,6 +227,44 @@ def verify_protected_playlists(live: dict[str, dict[str, Any]]) -> None:
 def build_plan(dump: dict[str, Any], live: dict[str, dict[str, Any]]) -> dict[str, Any]:
     refs = playlist_ref_map(dump)
     ids = {key:resolve_id(ref,refs,live) for key,ref in SHARED.items()}
+
+    # The bridge must be a child of a wrapper scheduled exactly like playlist 85.
+    # Refuse to proceed if the live rotation schedule has not been configured.
+    rotation_live = live.get(norm(ROTATION_NAME))
+    bridge_live = live.get(norm(ROTATION_BRIDGE_NAME))
+    if (
+        not rotation_live or int(rotation_live.get("id", -1)) != 85
+        or rotation_live.get("source") != "songs"
+    ):
+        raise SetupError("ROTAÇÃO GERAL 85 não foi confirmada no inventário ao vivo.")
+    if not bridge_live or bridge_live.get("source") != "songs":
+        raise SetupError("VINHETAS PONTES (ROTAÇÃO GERAL) não foi confirmada como playlist musical.")
+    rotation_schedule = list(rotation_live.get("schedule_items") or [])
+    if not rotation_schedule:
+        raise SetupError(
+            "A playlist ROTAÇÃO GERAL 85 está sem schedule_items na API. "
+            "Aplique primeiro a configuração nativa da rotação; nenhuma alteração foi feita."
+        )
+    rotation_bridge_id = int(bridge_live["id"])
+    rotation_group = {
+        "key": ROTATION_GROUP_KEY,
+        "name": ROTATION_GROUP_NAME,
+        "updates": {
+            rotation_bridge_id: {
+                "type": "default",
+                "play_per_songs": 0,
+                "schedule_items": [],
+            }
+        },
+        "payload": group_payload(
+            ROTATION_GROUP_NAME, "default", make_schedule(rotation_schedule, "show")
+        ),
+        "members": [
+            member(85, 1),
+            member(rotation_bridge_id, 2),
+        ],
+    }
+
     plans = []
     skipped = []
     for show in SHOWS:
@@ -266,7 +309,7 @@ def build_plan(dump: dict[str, Any], live: dict[str, dict[str, Any]]) -> dict[st
                  "members":[member(break_id,1),member(ids["institutional"],2),member(notice_id,3),member(return_id,4)]},
             ],
         })
-    return {"plans":plans,"skipped":skipped,"shared_ids":ids}
+    return {"plans":plans,"skipped":skipped,"shared_ids":ids,"rotation_group":rotation_group}
 
 def main() -> int:
     parser=argparse.ArgumentParser(description="Configura grupos nativos dos especiais Gospel Hits.")
@@ -286,6 +329,8 @@ def main() -> int:
         api=Api(base,key)
         live=resolve_live_ids(api)
         verify_protected_playlists(live)
+        # Fetch the full playlist record: the inventory endpoint may omit schedules.
+        live[norm(ROTATION_NAME)] = api.get_playlist(85)
         plan=build_plan(dump,live)
         print("PRÉ-VALIDAÇÃO DOS ESPECIAIS")
         print(f"Estação: {STATION_ID} — GOSPEL HITS")
@@ -293,8 +338,13 @@ def main() -> int:
         for warning in plan["skipped"]: print("IGNORADO: "+warning)
         print("Cada grupo principal alterna música e VHT própria após cada faixa.")
         print("O aviso pré-programa é: break -> institucional -> aviso -> retorno, em uma única passagem.")
-        print("O grupo institucional existente 147 permanece independente e inalterado.")
-        print("Abertura/encerramento têm janelas próprias; Rotação Geral 85, estação 1 e Liquidsoap não serão alterados.")
+        print("O grupo institucional existente 147 permanece independente e inalterado (a cada 6 músicas).")
+        print(
+            f"{ROTATION_GROUP_NAME}: membros 85 (música) e {plan['rotation_group']['members'][1]['id']} (vinhetas), "
+            "com a mesma grade da Rotação Geral."
+        )
+        print("A playlist de pontes deixa de ser candidata global e só toca dentro do grupo da rotação.")
+        print("A playlist 85, o grupo comercial 147, estação 1 e Liquidsoap não terão suas configurações alteradas.")
         if not args.apply:
             print("DRY-RUN: nenhuma alteração foi gravada."); return 0
 
@@ -307,9 +357,16 @@ def main() -> int:
         try:
             # Back up all existing playlists and previously created groups before writes.
             update_ids={pid for p in plan["plans"] for pid in p["updates"]}
+            update_ids.update(plan["rotation_group"]["updates"])
             for pid in sorted(update_ids):
                 record=api.get_playlist(pid)
                 backup["playlists"][str(pid)]={k:record.get(k) for k in ("name","source","type","play_per_songs","play_per_hour_minute","schedule_items")}
+            rotation_existing_id=state["groups"].get(ROTATION_GROUP_KEY)
+            if rotation_existing_id:
+                record=api.get_playlist(int(rotation_existing_id))
+                if record.get("name")!=ROTATION_GROUP_NAME or record.get("source")!="playlists":
+                    raise SetupError("Grupo salvo no estado não confere: GH AUTO - ROTAÇÃO GERAL.")
+                backup["existing_groups"][str(rotation_existing_id)]=record
             for p in plan["plans"]:
                 for g in p["groups"]:
                     state_key=p["show"]["key"]+":"+g["key"]
@@ -323,6 +380,23 @@ def main() -> int:
             backup_path=backup_dir/(BACKUP_PREFIX+datetime.now().strftime("%Y%m%d-%H%M%S")+".json")
             backup_path.write_text(json.dumps(backup,ensure_ascii=False,indent=2),encoding="utf-8")
             print(f"Backup: {backup_path}")
+
+            for pid,payload in plan["rotation_group"]["updates"].items():
+                modified.append(pid); api.update(pid,payload)
+            rotation_existing_id=state["groups"].get(ROTATION_GROUP_KEY)
+            if rotation_existing_id:
+                rotation_group_id=int(rotation_existing_id)
+                api.update(rotation_group_id,plan["rotation_group"]["payload"])
+            else:
+                record=api.create(plan["rotation_group"]["payload"])
+                rotation_group_id=int(record["id"])
+                created.append(rotation_group_id)
+                backup["created_groups"].append(rotation_group_id)
+                state["groups"][ROTATION_GROUP_KEY]=rotation_group_id
+                state_path.parent.mkdir(parents=True,exist_ok=True)
+                state_path.write_text(json.dumps(state,ensure_ascii=False,indent=2),encoding="utf-8")
+                backup_path.write_text(json.dumps(backup,ensure_ascii=False,indent=2),encoding="utf-8")
+            api.members(rotation_group_id,plan["rotation_group"]["members"])
 
             for p in plan["plans"]:
                 for pid,payload in p["updates"].items():
@@ -353,9 +427,9 @@ def main() -> int:
                         else:
                             resolved.append(item)
                     api.members(group_ids[g["key"]],resolved)
-            print("SUCESSO: grupos dos especiais criados/configurados e playlists auxiliares ajustadas.")
+            print("SUCESSO: grupos da rotação geral e dos especiais criados/configurados.")
             print("Top Hits foi ignorado porque a playlist musical veio vazia no export.")
-            print("Aplicado somente à estação 2. Estação 1, Rotação Geral 85 e grupo institucional 147 foram preservados; Liquidsoap não foi alterado.")
+            print("Aplicado somente à estação 2. Playlist 85 e grupo 147 preservados; ponte da rotação vinculada exclusivamente ao grupo programado. Liquidsoap não foi alterado.")
             return 0
         except Exception as original:
             rollback=[]
