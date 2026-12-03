@@ -20,7 +20,7 @@ class GospelHitsNativeAutoDjTests(unittest.TestCase):
     def test_existing_group_members_are_the_confirmed_sequence(self):
         self.assertEqual(
             EXPECTED_GROUP_MEMBERS,
-            [149, 168, 170, 168, 170, 168, 169],
+            [169, 168, 172, 170, 168, 170, 168, 149],
         )
 
     def test_rotation_windows_exclude_special_programs_and_top_hits(self):
