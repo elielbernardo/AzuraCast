@@ -329,7 +329,7 @@ def main() -> int:
                     api.members(group_ids[g["key"]],resolved)
             print("SUCESSO: grupos dos especiais criados/configurados e playlists auxiliares ajustadas.")
             print("Top Hits foi ignorado porque a playlist musical veio vazia no export.")
-            print("Nenhuma alteração foi feita na VPS por esta sessão; este script só atua quando executado com --apply.")
+            print("Aplicado somente à estação 2. Estação 1, Rotação Geral 85 e grupo institucional 147 foram preservados; Liquidsoap não foi alterado.")
             return 0
         except Exception as original:
             rollback=[]
