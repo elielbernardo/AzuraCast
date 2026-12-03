@@ -189,6 +189,7 @@ def verify_protected_playlists(live: dict[str, dict[str, Any]]) -> None:
         or institutional.get("source") != "playlists"
         or institutional.get("type") != "once_per_x_songs"
         or int(institutional.get("play_per_songs", 0)) != 6
+        or "merge" not in (institutional.get("backend_options") or [])
     ):
         raise SetupError("O grupo protegido 147 não corresponde ao BLOCO COMERCIAL a cada 6 músicas; abortando.")
 
