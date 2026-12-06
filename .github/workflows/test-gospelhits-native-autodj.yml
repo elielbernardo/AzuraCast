@@ -45,5 +45,23 @@ jobs:
       - name: Build Codeception actors
         run: vendor/bin/codecept build
 
+      - name: Check PHP syntax for AutoDJ changes
+        run: |
+          php -l backend/src/Entity/StationQueue.php
+          php -l backend/src/Entity/SongHistory.php
+          php -l backend/src/Radio/AutoDJ/Queue.php
+          php -l backend/src/Radio/AutoDJ/QueueBuilder.php
+          php -l backend/src/Radio/AutoDJ/Scheduler.php
+          php -l backend/src/Entity/Migration/Version20261204210910.php
+          php -l tests/Functional/StationQueueScheduleStartCest.php
+
+      - name: Check added database migrations
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          php backend/bin/console azuracast:dev:check-migrations "$BASE_SHA"
+
       - name: Run AutoDJ unit tests
         run: vendor/bin/codecept run Unit AutoDJ --no-interaction
