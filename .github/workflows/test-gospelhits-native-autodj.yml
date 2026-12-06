@@ -1,0 +1,67 @@
+name: Validate Gospel Hits Native AutoDJ Setup
+
+on:
+  push:
+    branches:
+      - feature/gospelhits-native-autodj-rotation
+  pull_request:
+    branches:
+      - feature/gospelhits-current-azuracast
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compile setup scripts
+        run: |
+          python -m py_compile util/scripts/configure_gospelhits_native_autodj.py
+          python -m py_compile util/scripts/configure_gospelhits_special_groups.py
+
+      - name: Run native AutoDJ contract tests
+        run: python -m unittest discover -s tests/native_autodj -v
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: intl, xdebug
+          tools: composer:v2
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --ignore-platform-reqs
+
+      - name: Build Codeception actors
+        run: vendor/bin/codecept build
+
+      - name: Check PHP syntax for AutoDJ changes
+        run: |
+          php -l backend/src/Entity/StationQueue.php
+          php -l backend/src/Entity/SongHistory.php
+          php -l backend/src/Radio/AutoDJ/Queue.php
+          php -l backend/src/Radio/AutoDJ/QueueBuilder.php
+          php -l backend/src/Radio/AutoDJ/Scheduler.php
+          php -l backend/src/Entity/Migration/Version20261204210910.php
+          php -l tests/Functional/StationQueueScheduleStartCest.php
+
+      - name: Check added database migrations
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          php backend/bin/console azuracast:dev:check-migrations "$BASE_SHA"
+
+      - name: Run AutoDJ unit tests
+        run: vendor/bin/codecept run Unit AutoDJ --no-interaction
