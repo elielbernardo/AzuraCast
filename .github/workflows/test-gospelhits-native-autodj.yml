@@ -39,7 +39,11 @@ jobs:
           --health-retries 10
     env:
       APPLICATION_ENV: testing
-      DATABASE_URL: "mysql://root:azuracast_ci@127.0.0.1:3306/azuracast?charset=utf8mb4"
+      MYSQL_HOST: 127.0.0.1
+      MYSQL_PORT: 3306
+      MYSQL_DATABASE: azuracast
+      MYSQL_USER: root
+      MYSQL_PASSWORD: azuracast_ci
       REDIS_HOST: 127.0.0.1
       REDIS_PORT: 6379
     steps:
