@@ -89,6 +89,12 @@ jobs:
           git fetch --no-tags --depth=1 origin "$BASE_SHA"
           php backend/bin/console azuracast:dev:check-migrations "$BASE_SHA"
 
+      - name: Initialize test database schema and fixtures
+        run: |
+          php backend/bin/console migrations:sync-metadata-storage
+          php backend/bin/console migrations:migrate --no-interaction --allow-no-migration
+          php backend/bin/console azuracast:setup:fixtures
+
       - name: Run AutoDJ unit tests
         run: vendor/bin/codecept run Unit AutoDJ --no-interaction
 
