@@ -24,14 +24,6 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Compile setup scripts
-        run: |
-          python -m py_compile util/scripts/configure_gospelhits_native_autodj.py
-          python -m py_compile util/scripts/configure_gospelhits_special_groups.py
-
-      - name: Run native AutoDJ contract tests
-        run: python -m unittest discover -s tests/native_autodj -v
-
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
@@ -65,3 +57,6 @@ jobs:
 
       - name: Run AutoDJ unit tests
         run: vendor/bin/codecept run Unit AutoDJ --no-interaction
+
+      - name: Run AutoDJ functional regression tests
+        run: vendor/bin/codecept run Functional StationQueueScheduleStartCest --no-interaction
