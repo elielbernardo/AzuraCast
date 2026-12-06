@@ -52,6 +52,9 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
+          # AzuraCast resolves www_tmp relative to the repository's parent directory.
+          mkdir -p "$GITHUB_WORKSPACE/../www_tmp"
+          chmod 0777 "$GITHUB_WORKSPACE/../www_tmp"
           git fetch --no-tags --depth=1 origin "$BASE_SHA"
           php backend/bin/console azuracast:dev:check-migrations "$BASE_SHA"
 
