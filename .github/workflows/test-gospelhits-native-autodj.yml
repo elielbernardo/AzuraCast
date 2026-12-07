@@ -1,0 +1,109 @@
+name: Validate Gospel Hits Native AutoDJ Setup
+
+on:
+  push:
+    branches:
+      - feature/gospelhits-native-autodj-rotation
+      - fix/gospelhits-autodj-schedule-window-core-20261206
+  pull_request:
+    branches:
+      - feature/gospelhits-current-azuracast
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: azuracast_ci
+          MARIADB_DATABASE: azuracast
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      APPLICATION_ENV: testing
+      MYSQL_HOST: 127.0.0.1
+      MYSQL_PORT: 3306
+      MYSQL_DATABASE: azuracast
+      MYSQL_USER: root
+      MYSQL_PASSWORD: azuracast_ci
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: 6379
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: intl, xdebug
+          tools: composer:v2
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --ignore-platform-reqs
+
+      - name: Build Codeception actors
+        run: vendor/bin/codecept build
+
+      - name: Check PHP syntax for AutoDJ changes
+        run: |
+          php -l backend/src/Entity/StationQueue.php
+          php -l backend/src/Entity/SongHistory.php
+          php -l backend/src/Radio/AutoDJ/Queue.php
+          php -l backend/src/Radio/AutoDJ/QueueBuilder.php
+          php -l backend/src/Radio/AutoDJ/Scheduler.php
+          php -l backend/src/Entity/Migration/Version20261204210910.php
+          php -l tests/Functional/StationQueueScheduleStartCest.php
+
+      - name: Check added database migrations
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # AzuraCast resolves www_tmp relative to the repository's parent directory.
+          mkdir -p "$GITHUB_WORKSPACE/../www_tmp"
+          chmod 0777 "$GITHUB_WORKSPACE/../www_tmp"
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          php backend/bin/console azuracast:dev:check-migrations "$BASE_SHA"
+
+      - name: Initialize test database schema and fixtures
+        run: |
+          # Functional tests read this fixture from the production-style absolute path.
+          # Stage the tracked repository fixture there in the isolated CI runner.
+          sudo mkdir -p /var/azuracast/stations /var/azuracast/www/resources
+          sudo cp "$GITHUB_WORKSPACE/resources/error.mp3" /var/azuracast/www/resources/error.mp3
+          sudo chown -R "$(id -u):$(id -g)" /var/azuracast
+          test -s /var/azuracast/www/resources/error.mp3
+          php backend/bin/console migrations:sync-metadata-storage
+          php backend/bin/console migrations:migrate --no-interaction --allow-no-migration
+          php backend/bin/console azuracast:setup:fixtures
+
+      - name: Run AutoDJ unit tests
+        run: vendor/bin/codecept run Unit AutoDJ --no-interaction
+
+      - name: Run AutoDJ functional regression tests
+        run: vendor/bin/codecept run Functional StationQueueScheduleStartCest --no-interaction
