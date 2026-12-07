@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/gospelhits-native-autodj-rotation
+      - fix/gospelhits-autodj-schedule-window-core-20261206
   pull_request:
     branches:
       - feature/gospelhits-current-azuracast
