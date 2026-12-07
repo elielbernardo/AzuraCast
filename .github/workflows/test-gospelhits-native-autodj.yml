@@ -91,10 +91,12 @@ jobs:
 
       - name: Initialize test database schema and fixtures
         run: |
-          # Fixtures create station directories under /var/azuracast.
-          # Give the runner ownership of this isolated CI-only path.
-          sudo mkdir -p /var/azuracast/stations
+          # Functional tests read this fixture from the production-style absolute path.
+          # Stage the tracked repository fixture there in the isolated CI runner.
+          sudo mkdir -p /var/azuracast/stations /var/azuracast/www/resources
+          sudo cp "$GITHUB_WORKSPACE/resources/error.mp3" /var/azuracast/www/resources/error.mp3
           sudo chown -R "$(id -u):$(id -g)" /var/azuracast
+          test -s /var/azuracast/www/resources/error.mp3
           php backend/bin/console migrations:sync-metadata-storage
           php backend/bin/console migrations:migrate --no-interaction --allow-no-migration
           php backend/bin/console azuracast:setup:fixtures
